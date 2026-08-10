@@ -1,0 +1,5 @@
+# GeoServer配置
+geoserver:
+  url: http://localhost:8081/geoserver
+  username: admin
+  password: geoserver
