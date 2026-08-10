@@ -134,31 +134,49 @@ public class GeoServerRestClient {
                         if (arr != null) {
                             for (int i = 0; i < arr.size(); i++) {
                                 JSONObject layer = arr.getJSONObject(i);
-                                JSONObject layerInfo = new JSONObject();
-                                layerInfo.put("name", layer.getString("name"));
-                                layerInfo.put("title", layer.getString("title"));
-                                layerInfo.put("enabled", layer.getBooleanValue("enabled"));
-                                layerInfo.put("type", layer.getString("type"));
-                                layerInfo.put("srs", layer.getString("srs"));
-                                // 提取workspace: 如果指定了workspaceName则直接使用，否则从layer name中提取
                                 String layerName = layer.getString("name");
-                                if (workspaceName != null && !workspaceName.isEmpty()) {
-                                    layerInfo.put("workspace", workspaceName);
-                                    // 去掉name中的workspace前缀
-                                    if (layerName != null && layerName.contains(":")) {
-                                        layerInfo.put("name", layerName.substring(layerName.indexOf(":") + 1));
-                                    }
-                                } else {
-                                    // GeoServer REST API返回的name格式为 workspace:layer
-                                    if (layerName != null && layerName.contains(":")) {
-                                        layerInfo.put("workspace", layerName.substring(0, layerName.indexOf(":")));
-                                        layerInfo.put("name", layerName.substring(layerName.indexOf(":") + 1));
-                                    } else {
-                                        layerInfo.put("workspace", null);
+                                JSONObject layerInfo = new JSONObject();
+                                layerInfo.put("name", layerName);
+                                layerInfo.put("workspace", workspaceName);
+
+                                // 列表API只返回name和href，需要查询详情获取title/srs/enabled/bounds
+                                JSONObject detail = getLayerDetail(workspaceName, layerName);
+                                if (detail != null) {
+                                    layerInfo.put("type", detail.getString("type"));
+                                    // 从resource链接获取featureType/coverage详情
+                                    JSONObject resource = detail.getJSONObject("resource");
+                                    if (resource != null) {
+                                        String resourceHref = resource.getString("href");
+                                        if (resourceHref != null && !resourceHref.isEmpty()) {
+                                            JSONObject ftJson = fetchJson(resourceHref);
+                                            if (ftJson != null) {
+                                                // 可能是featureType或coverage
+                                                JSONObject ft = ftJson.getJSONObject("featureType");
+                                                if (ft == null) {
+                                                    ft = ftJson.getJSONObject("coverage");
+                                                }
+                                                if (ft != null) {
+                                                    layerInfo.put("title", ft.getString("title"));
+                                                    layerInfo.put("srs", ft.getString("srs"));
+                                                    layerInfo.put("enabled", ft.getBooleanValue("enabled"));
+                                                    // 提取边界范围
+                                                    JSONObject bbox = ft.getJSONObject("latLonBoundingBox");
+                                                    if (bbox == null) {
+                                                        bbox = ft.getJSONObject("nativeBoundingBox");
+                                                    }
+                                                    if (bbox != null) {
+                                                        layerInfo.put("minx", bbox.getDouble("minx"));
+                                                        layerInfo.put("miny", bbox.getDouble("miny"));
+                                                        layerInfo.put("maxx", bbox.getDouble("maxx"));
+                                                        layerInfo.put("maxy", bbox.getDouble("maxy"));
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                                 result.add(layerInfo);
-                                log.debug("Loaded layer: {}", layer.getString("name"));
+                                log.debug("Loaded layer: {}", layerName);
                             }
                         }
                     }
@@ -193,6 +211,25 @@ public class GeoServerRestClient {
             }
         } catch (Exception e) {
             log.warn("Failed to extract workspace from href: {}", href);
+        }
+        return null;
+    }
+
+    /**
+     * 从指定URL获取JSON数据（用于查询featureType/coverage详情）
+     */
+    private JSONObject fetchJson(String url) {
+        try (CloseableHttpClient client = getHttpClient()) {
+            HttpGet request = new HttpGet(url);
+            request.setHeader("Accept", "application/json");
+            try (CloseableHttpResponse response = client.execute(request)) {
+                if (response.getStatusLine().getStatusCode() == 200) {
+                    String json = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+                    return JSON.parseObject(json);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Failed to fetch JSON from: {}", url);
         }
         return null;
     }
@@ -850,19 +887,24 @@ public class GeoServerRestClient {
     public boolean createLayerGroup(String workspace, String groupName, String title, List<String> layerNames,
             String bounds) {
         String url = config.getGeoServerUrl() + "/rest/workspaces/" + workspace + "/layergroups";
-        StringBuilder layersXml = new StringBuilder();
+        // GeoServer REST API 要求使用 <publishables><published type="layer"> 结构
+        StringBuilder layersXml = new StringBuilder("<publishables>");
         for (String layerName : layerNames) {
-            layersXml.append("<publishes><name>").append(workspace).append(":").append(layerName)
-                    .append("</name></publishes>");
+            layersXml.append("<published type=\"layer\"><name>").append(workspace).append(":").append(layerName)
+                    .append("</name></published>");
         }
+        layersXml.append("</publishables>");
         StringBuilder boundsXml = new StringBuilder();
         if (bounds != null && !bounds.isEmpty()) {
             String[] bbox = bounds.split(",");
-            boundsXml.append("<bounds><crs>EPSG:4326</crs>")
-                    .append("<minx>").append(bbox[0]).append("</minx>")
-                    .append("<miny>").append(bbox[1]).append("</miny>")
-                    .append("<maxx>").append(bbox[2]).append("</maxx>")
-                    .append("<maxy>").append(bbox[3]).append("</maxy></bounds>");
+            if (bbox.length == 4) {
+                boundsXml.append("<bounds>")
+                        .append("<minx>").append(bbox[0]).append("</minx>")
+                        .append("<miny>").append(bbox[1]).append("</miny>")
+                        .append("<maxx>").append(bbox[2]).append("</maxx>")
+                        .append("<maxy>").append(bbox[3]).append("</maxy>")
+                        .append("<crs>EPSG:4326</crs></bounds>");
+            }
         }
         String body = "<layerGroup>" +
                 "<name>" + groupName + "</name>" +
@@ -873,10 +915,13 @@ public class GeoServerRestClient {
                 "</layerGroup>";
         try (CloseableHttpClient client = getHttpClient()) {
             HttpPost request = new HttpPost(url);
-            request.setHeader("Content-Type", "application/xml");
+            // 明确指定 charset=UTF-8 以避免中文标题乱码
+            request.setHeader("Content-Type", "application/xml; charset=UTF-8");
             request.setEntity(new StringEntity(body, StandardCharsets.UTF_8));
             try (CloseableHttpResponse response = client.execute(request)) {
-                return response.getStatusLine().getStatusCode() == 201;
+                int statusCode = response.getStatusLine().getStatusCode();
+                // GeoServer 创建成功返回 201，但部分版本在已存在等场景返回 200
+                return statusCode == 201 || statusCode == 200;
             }
         } catch (Exception e) {
             log.error("Failed to create layer group", e);

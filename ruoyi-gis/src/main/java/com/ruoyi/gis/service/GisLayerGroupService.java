@@ -20,9 +20,23 @@ public class GisLayerGroupService {
         List<JSONObject> groups = restClient.getLayerGroups(workspaceName);
         if (groups != null) {
             for (JSONObject group : groups) {
+                String groupName = group.getString("name");
                 GisLayerGroup gisGroup = new GisLayerGroup();
-                gisGroup.setName(group.getString("name"));
+                gisGroup.setName(groupName);
                 gisGroup.setWorkspaceName(workspaceName);
+                // 列表API仅返回name和href，需查询详情获取title/mode/bounds
+                JSONObject detail = restClient.getLayerGroupInfo(workspaceName, groupName);
+                if (detail != null) {
+                    gisGroup.setTitle(detail.getString("title"));
+                    gisGroup.setMode(detail.getString("mode"));
+                    // 组装边界范围字符串
+                    JSONObject bbox = detail.getJSONObject("bounds");
+                    if (bbox != null) {
+                        String bounds = bbox.getDouble("minx") + "," + bbox.getDouble("miny") + ","
+                                + bbox.getDouble("maxx") + "," + bbox.getDouble("maxy");
+                        gisGroup.setBounds(bounds);
+                    }
+                }
                 result.add(gisGroup);
             }
         }

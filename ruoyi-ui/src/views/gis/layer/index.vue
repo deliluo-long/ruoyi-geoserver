@@ -43,7 +43,7 @@
       <right-toolbar @queryTable="getList"></right-toolbar>
     </el-row>
 
-    <el-table v-loading="loading" :data="layerList" border stripe @row-click="handleRowClick">
+    <el-table v-loading="loading" :data="layerList" border stripe>
       <el-table-column label="序号" type="index" width="60" align="center">
         <template slot-scope="scope">
           <i class="el-icon-map" style="color: #67C23A; margin-right: 5px;"></i>
@@ -77,6 +77,14 @@
             <i class="el-icon-location" style="margin-right: 3px;"></i>
             {{ scope.row.srs }}
           </el-tag>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="边界范围" prop="bounds" width="280" :show-overflow-tooltip="true">
+        <template slot-scope="scope">
+          <span v-if="scope.row.bounds" style="font-size: 12px; color: #909399;">
+            <i class="el-icon-aim" style="margin-right: 3px;"></i>{{ scope.row.bounds }}
+          </span>
           <span v-else>-</span>
         </template>
       </el-table-column>
@@ -299,9 +307,6 @@ export default {
     },
     handleOpenViewer() {
       this.$router.push({ path: '/gis/viewer' })
-    },
-    handleRowClick(row) {
-      this.handleDetail(row)
     },
     handleDetail(row) {
       const workspace = row.workspaceName || this.queryParams.workspace

@@ -18,6 +18,16 @@
     </el-form>
 
     <el-row :gutter="10" class="mb8">
+      <el-col :span="1.5">
+        <el-button
+          type="primary"
+          plain
+          icon="el-icon-plus"
+          size="mini"
+          @click="handleAdd"
+          v-hasPermi="['gis:layergroup:add']"
+        >新增图层组</el-button>
+      </el-col>
       <right-toolbar @queryTable="getList"></right-toolbar>
     </el-row>
 
@@ -26,6 +36,15 @@
       <el-table-column label="图层组名称" prop="name" />
       <el-table-column label="工作空间" prop="workspaceName" width="120" />
       <el-table-column label="标题" prop="title" :show-overflow-tooltip="true" />
+      <el-table-column label="模式" prop="mode" width="80" align="center" />
+      <el-table-column label="边界范围" prop="bounds" width="280" :show-overflow-tooltip="true">
+        <template slot-scope="scope">
+          <span v-if="scope.row.bounds" style="font-size: 12px; color: #909399;">
+            <i class="el-icon-aim" style="margin-right: 3px;"></i>{{ scope.row.bounds }}
+          </span>
+          <span v-else>-</span>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="150">
         <template slot-scope="scope">
           <el-button

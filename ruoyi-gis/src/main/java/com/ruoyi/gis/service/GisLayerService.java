@@ -27,6 +27,13 @@ public class GisLayerService {
                 gisLayer.setType(layer.getString("type"));
                 gisLayer.setSrs(layer.getString("srs"));
                 gisLayer.setEnabled(layer.getBoolean("enabled"));
+                // 组合边界范围
+                Double minx = layer.getDouble("minx");
+                if (minx != null) {
+                    String bounds = minx + "," + layer.getDouble("miny") + ","
+                            + layer.getDouble("maxx") + "," + layer.getDouble("maxy");
+                    gisLayer.setBounds(bounds);
+                }
                 result.add(gisLayer);
             }
         }

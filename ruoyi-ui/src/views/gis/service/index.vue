@@ -115,8 +115,9 @@ export default {
   methods: {
     getStatus() {
       getServiceStatus().then(response => {
-        this.connected = response.data.connected;
-        this.geoserverUrl = response.data.geoserverUrl;
+        // connected 和 geoserverUrl 在响应顶层（AjaxResult.put）
+        this.connected = response.connected;
+        this.geoserverUrl = response.geoserverUrl;
         // 基于geoserverUrl构建capabilities链接
         this.wmsCapabilities = this.geoserverUrl + "/wms?service=WMS&version=1.1.0&request=GetCapabilities";
         this.wfsCapabilities = this.geoserverUrl + "/wfs?service=WFS&version=1.0.0&request=GetCapabilities";

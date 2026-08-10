@@ -45,7 +45,7 @@
           </el-tree>
         </el-card>
       </el-col>
-      <el-col :span="20">
+      <el-col :span="20" class="map-col">
         <div ref="mapContainer" class="map-container" id="mapContainer"></div>
       </el-col>
     </el-row>
@@ -83,6 +83,23 @@ export default {
       this.initMap()
       this.loadWorkspaces()
     })
+    // 监听窗口大小变化，更新地图尺寸
+    this.__resizeHandler = () => {
+      if (this.map) {
+        this.map.updateSize()
+      }
+    }
+    window.addEventListener('resize', this.__resizeHandler)
+  },
+  beforeDestroy() {
+    window.removeEventListener('resize', this.__resizeHandler)
+  },
+  activated() {
+    this.$nextTick(() => {
+      if (this.map) {
+        this.map.updateSize()
+      }
+    })
   },
   methods: {
     initMap() {
@@ -92,13 +109,13 @@ export default {
           console.error('Map container not found')
           return
         }
-        
+
         this.map = new Map({
           target: container,
           layers: [
             new TileLayer({
               source: new XYZ({
-                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+                url: 'http://webrd0{1-4}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',
                 crossOrigin: null,
                 tileLoadFunction: function(tile, src) {
                   const img = tile.getImage();
@@ -117,7 +134,19 @@ export default {
             new ScaleLine()
           ])
         })
-        
+
+        // 延迟更新尺寸，确保容器布局完成
+        this.$nextTick(() => {
+          if (this.map) {
+            this.map.updateSize()
+          }
+        })
+        setTimeout(() => {
+          if (this.map) {
+            this.map.updateSize()
+          }
+        }, 200)
+
         console.log('Map initialized successfully')
       } catch (error) {
         console.error('Failed to initialize map:', error)
@@ -290,6 +319,12 @@ export default {
 .map-row {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+  display: flex;
+}
+.map-col {
+  height: 100%;
+  position: relative;
 }
 .layer-panel {
   height: 100%;
@@ -311,6 +346,9 @@ export default {
   border: 1px solid #dcdfe6;
   border-radius: 4px;
   background: #ffffff;
+  position: absolute;
+  top: 0;
+  left: 0;
 }
 .custom-tree-node {
   flex: 1;
