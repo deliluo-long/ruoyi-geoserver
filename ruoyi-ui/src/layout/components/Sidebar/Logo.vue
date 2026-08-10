@@ -1,22 +1,30 @@
 <template>
-  <div class="sidebar-logo-container" :class="{'collapse':collapse}" :style="{ backgroundColor: sideTheme === 'theme-dark' && navType !== 3 ? variables.menuBackground : variables.menuLightBackground }">
+  <div class="sidebar-logo-container" :class="{'collapse':collapse}">
     <transition name="sidebarLogoFade">
       <router-link v-if="collapse" key="collapse" class="sidebar-logo-link" to="/">
-        <img v-if="logo" :src="logo" class="sidebar-logo" />
-        <h1 v-else class="sidebar-title" :style="{ color: sideTheme === 'theme-dark' && navType !== 3 ? variables.logoTitleColor : variables.logoLightTitleColor }">{{ shortTitle }} </h1>
+        <svg class="logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="24" cy="24" r="20" stroke="#42a5f5" stroke-width="2.5"/>
+          <ellipse cx="24" cy="24" rx="20" ry="8" stroke="#42a5f5" stroke-width="2"/>
+          <ellipse cx="24" cy="24" rx="8" ry="20" stroke="#42a5f5" stroke-width="2"/>
+          <line x1="4" y1="24" x2="44" y2="24" stroke="#42a5f5" stroke-width="2"/>
+          <circle cx="24" cy="24" r="20" fill="#1565c0" fill-opacity="0.15"/>
+        </svg>
       </router-link>
       <router-link v-else key="expand" class="sidebar-logo-link" to="/">
-        <img v-if="logo" :src="logo" class="sidebar-logo" />
-        <h1 class="sidebar-title" :style="{ color: sideTheme === 'theme-dark' && navType !== 3 ? variables.logoTitleColor : variables.logoLightTitleColor }">{{ title }} </h1>
+        <svg class="logo-svg" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="24" cy="24" r="20" stroke="#42a5f5" stroke-width="2.5"/>
+          <ellipse cx="24" cy="24" rx="20" ry="8" stroke="#42a5f5" stroke-width="2"/>
+          <ellipse cx="24" cy="24" rx="8" ry="20" stroke="#42a5f5" stroke-width="2"/>
+          <line x1="4" y1="24" x2="44" y2="24" stroke="#42a5f5" stroke-width="2"/>
+          <circle cx="24" cy="24" r="20" fill="#1565c0" fill-opacity="0.15"/>
+        </svg>
+        <h1 class="sidebar-title">{{ shortTitle }} </h1>
       </router-link>
     </transition>
   </div>
 </template>
 
 <script>
-import logoImg from '@/assets/logo/logo.png'
-import variables from '@/assets/styles/variables.scss'
-
 export default {
   name: 'SidebarLogo',
   props: {
@@ -25,24 +33,9 @@ export default {
       required: true
     }
   },
-  data() {
-    return {
-      title: process.env.VUE_APP_TITLE,
-      logo: logoImg
-    }
-  },
   computed: {
-    variables() {
-      return variables
-    },
-    sideTheme() {
-      return this.$store.state.settings.sideTheme
-    },
-    navType() {
-      return this.$store.state.settings.navType
-    },
     shortTitle() {
-      return 'GISServer'
+      return 'GIS Server'
     }
   }
 }
@@ -62,36 +55,38 @@ export default {
   position: relative;
   height: 50px;
   line-height: 50px;
-  background: linear-gradient(135deg, #0d47a1 0%, #1565c0 50%, #1976d2 100%);
-  text-align: center;
+  background: #002140;
   overflow: hidden;
+  padding: 0 16px;
 
   & .sidebar-logo-link {
     height: 100%;
     width: 100%;
+    display: flex !important;
+    align-items: center;
 
-    & .sidebar-logo {
-      width: 32px;
-      height: 32px;
-      vertical-align: middle;
-      margin-right: 12px;
+    & .logo-svg {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
     }
 
     & .sidebar-title {
-      display: inline-block;
-      margin: 0;
+      margin: 0 0 0 8px;
       color: #fff;
       font-weight: 600;
       line-height: 50px;
-      font-size: 14px;
+      font-size: 15px;
       font-family: Avenir, Helvetica Neue, Arial, Helvetica, sans-serif;
       vertical-align: middle;
+      letter-spacing: 0.5px;
     }
   }
 
   &.collapse {
-    .sidebar-logo {
-      margin-right: 0px;
+    .sidebar-logo-link {
+      justify-content: center;
+      padding: 0;
     }
   }
 }

@@ -120,8 +120,8 @@ export default {
   height: 50px;
   overflow: hidden;
   position: relative;
-  background: linear-gradient(135deg, #0d47a1 0%, #1565c0 50%, #1976d2 100%);
-  box-shadow: 0 2px 8px rgba(0,21,41,.15);
+  background: #002140;
+  box-shadow: 0 1px 4px rgba(0,21,41,.12);
   display: flex;
   align-items: center;
   box-sizing: border-box;
@@ -138,7 +138,7 @@ export default {
     margin-right: 8px;
 
     &:hover {
-      background: rgba(255, 255, 255, .1)
+      background: rgba(255, 255, 255, .08)
     }
   }
 
@@ -181,7 +181,7 @@ export default {
       padding: 0 8px;
       height: 100%;
       font-size: 18px;
-      color: rgba(255, 255, 255, 0.85);
+      color: rgba(255, 255, 255, .75);
       vertical-align: text-bottom;
 
       &.hover-effect {
@@ -189,7 +189,7 @@ export default {
         transition: background .3s;
 
         &:hover {
-          background: rgba(255, 255, 255, .1)
+          background: rgba(255, 255, 255, .08)
         }
       }
     }
@@ -208,7 +208,7 @@ export default {
           width: 30px;
           height: 30px;
           border-radius: 50%;
-          border: 2px solid rgba(255, 255, 255, 0.3);
+          border: 2px solid rgba(255, 255, 255, .2);
         }
 
         .user-nickname{
@@ -217,7 +217,7 @@ export default {
           left: 2px;
           font-size: 14px;
           font-weight: bold;
-          color: #fff;
+          color: rgba(255, 255, 255, .9);
         }
 
         .el-icon-caret-bottom {

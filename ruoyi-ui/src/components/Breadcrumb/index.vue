@@ -96,10 +96,10 @@ export default {
   line-height: 50px;
 
   ::v-deep .el-breadcrumb__inner {
-    color: rgba(255, 255, 255, 0.75);
+    color: rgba(255, 255, 255, .65);
 
     a {
-      color: rgba(255, 255, 255, 0.75);
+      color: rgba(255, 255, 255, .65);
       font-weight: normal;
 
       &:hover {
@@ -109,7 +109,7 @@ export default {
   }
 
   ::v-deep .el-breadcrumb__separator {
-    color: rgba(255, 255, 255, 0.5);
+    color: rgba(255, 255, 255, .4);
   }
 
   .no-redirect {
