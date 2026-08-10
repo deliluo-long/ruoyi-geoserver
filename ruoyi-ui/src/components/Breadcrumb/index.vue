@@ -94,8 +94,26 @@ export default {
   display: inline-block;
   font-size: 14px;
   line-height: 50px;
+
+  ::v-deep .el-breadcrumb__inner {
+    color: rgba(255, 255, 255, 0.75);
+
+    a {
+      color: rgba(255, 255, 255, 0.75);
+      font-weight: normal;
+
+      &:hover {
+        color: #fff;
+      }
+    }
+  }
+
+  ::v-deep .el-breadcrumb__separator {
+    color: rgba(255, 255, 255, 0.5);
+  }
+
   .no-redirect {
-    color: #97a8be;
+    color: #fff;
     cursor: text;
   }
 }

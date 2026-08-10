@@ -57,9 +57,8 @@ import 'ol/ol.css'
 import Map from 'ol/Map'
 import View from 'ol/View'
 import TileLayer from 'ol/layer/Tile'
-import ImageLayer from 'ol/layer/Image'
 import XYZ from 'ol/source/XYZ'
-import ImageWMS from 'ol/source/ImageWMS'
+import TileWMS from 'ol/source/TileWMS'
 import { defaults as defaultControls, ScaleLine } from 'ol/control'
 import { transformExtent } from 'ol/proj'
 import { listWorkspace } from "@/api/gis/workspace"
@@ -75,6 +74,9 @@ export default {
       selectedWorkspace: undefined,
       selectedLayers: [],
       wmsLayers: [],
+      // 中国中心位置（EPSG:3857），约东经104°、北纬35°
+      initialCenter: [11560000, 4200000],
+      initialZoom: 4,
       geoServerUrl: process.env.VUE_APP_GEOSERVER_URL || 'http://localhost:8081/geoserver'
     }
   },
@@ -127,8 +129,8 @@ export default {
             })
           ],
           view: new View({
-            center: [0, 0],
-            zoom: 1
+            center: this.initialCenter,
+            zoom: this.initialZoom
           }),
           controls: defaultControls().extend([
             new ScaleLine()
@@ -185,26 +187,29 @@ export default {
     },
     
     onLayerChange(checkedNodes, checkedKeys) {
-      this.selectedLayers = checkedKeys.checkedKeys || []
+      const checkedIds = checkedKeys.checkedKeys || []
+      this.selectedLayers = checkedIds
+      this.syncWmsLayers(checkedIds)
     },
-    
-    loadSelectedLayers() {
-      if (this.selectedLayers.length === 0) {
-        this.$modal.msgWarning("请先选择要加载的图层")
-        return
-      }
-      
-      if (!this.map) {
-        this.$modal.msgError("地图未初始化")
-        return
-      }
-      
-      this.clearWmsLayers()
-      
-      this.selectedLayers.forEach(layerName => {
+
+    // 增量同步WMS图层：勾选的添加，取消的移除
+    syncWmsLayers(checkedIds) {
+      if (!this.map) return
+
+      // 1. 移除已被取消勾选的图层
+      const removed = this.wmsLayers.filter(layer => !checkedIds.includes(layer.get('name')))
+      removed.forEach(layer => {
+        this.map.removeLayer(layer)
+      })
+      this.wmsLayers = this.wmsLayers.filter(layer => checkedIds.includes(layer.get('name')))
+
+      // 2. 添加新勾选的图层
+      const existingNames = this.wmsLayers.map(layer => layer.get('name'))
+      const toAdd = checkedIds.filter(name => !existingNames.includes(name))
+      toAdd.forEach(layerName => {
         try {
-          const wmsLayer = new ImageLayer({
-            source: new ImageWMS({
+          const wmsLayer = new TileLayer({
+            source: new TileWMS({
               url: this.geoServerUrl + '/wms',
               params: {
                 'LAYERS': this.selectedWorkspace + ':' + layerName,
@@ -223,11 +228,31 @@ export default {
           console.error('Failed to add layer:', layerName, error)
         }
       })
-      
-      this.fitToAllLayers()
+
+      // 强制地图重新渲染，确保新增图层正确显示
+      this.map.render()
+
+      // 新增图层时自动定位
+      if (toAdd.length > 0) {
+        this.fitToAllLayers()
+      }
+    },
+
+    loadSelectedLayers() {
+      if (this.selectedLayers.length === 0) {
+        this.$modal.msgWarning("请先选择要加载的图层")
+        return
+      }
+
+      if (!this.map) {
+        this.$modal.msgError("地图未初始化")
+        return
+      }
+
+      this.syncWmsLayers(this.selectedLayers)
       this.$modal.msgSuccess("已加载 " + this.selectedLayers.length + " 个图层")
     },
-    
+
     clearWmsLayers() {
       if (this.wmsLayers) {
         this.wmsLayers.forEach(layer => {
@@ -290,7 +315,16 @@ export default {
     },
     
     resetView() {
-      this.fitToAllLayers()
+      if (!this.map) return
+      if (this.wmsLayers.length > 0) {
+        // 已加载图层时，重置到所有图层的范围
+        this.fitToAllLayers()
+      } else {
+        // 无图层时，恢复到初始视图
+        const view = this.map.getView()
+        view.setCenter(this.initialCenter)
+        view.setZoom(this.initialZoom)
+      }
     },
     
     toggleFullscreen() {
