@@ -21,6 +21,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -358,13 +360,27 @@ public class GeoServerRestClient {
         String url = config.getGeoServerUrl() + "/rest/workspaces/" + workspace + "/datastores/" + storeName
                 + "/external.shp";
         String cleanPath = shapefilePath.trim().replaceAll("^\"|\"$", "");
-        String body = "file:///" + cleanPath.replace("\\", "/");
+        String path = cleanPath.replace("\\", "/");
+        // 对中文路径进行URL编码，使用URI构造生成ASCII编码的file URL
+        String body;
+        try {
+            URI uri = new URI("file", "", "/" + path, null);
+            body = uri.toASCIIString();
+        } catch (URISyntaxException e) {
+            log.warn("Failed to encode shapefile path, fallback to plain path: {}", e.getMessage());
+            body = "file:///" + path;
+        }
         try (CloseableHttpClient client = getHttpClient()) {
             HttpPut request = new HttpPut(url);
             request.setHeader("Content-Type", "text/plain");
             request.setEntity(new StringEntity(body, StandardCharsets.UTF_8));
             try (CloseableHttpResponse response = client.execute(request)) {
-                return response.getStatusLine().getStatusCode() == 201;
+                int statusCode = response.getStatusLine().getStatusCode();
+                if (statusCode != 201) {
+                    String respBody = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+                    log.error("Failed to create shapefile datastore, status: {}, response: {}", statusCode, respBody);
+                }
+                return statusCode == 201;
             }
         } catch (Exception e) {
             log.error("Failed to create shapefile datastore", e);
