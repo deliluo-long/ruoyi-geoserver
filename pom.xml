@@ -227,6 +227,15 @@
                 <version>${geotools.version}</version>
             </dependency>
 
+            <!-- 强制全工程统一 OkHttp 4.x：Spring Boot 2.5 BOM 管理的 3.14.9
+                 缺少 RequestBody.create(String, MediaType) 等新 API，
+                 ruoyi-ai 的 LlmClient 依赖 4.x Kotlin 扩展方法 -->
+            <dependency>
+                <groupId>com.squareup.okhttp3</groupId>
+                <artifactId>okhttp</artifactId>
+                <version>4.12.0</version>
+            </dependency>
+
         </dependencies>
     </dependencyManagement>
 

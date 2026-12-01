@@ -144,12 +144,18 @@ geoserver:
 # AI智能助手配置（OpenAI 兼容协议）
 # 默认对接智谱开放平台 https://open.bigmodel.cn/api/paas/v4 （glm-4-flash 免费）
 # 也可替换为 DeepSeek(https://api.deepseek.com) / 移动AIGW网关 / OneAPI 等
+#
+# ⚠️ 安全约定（重要）：本文件不入库真实密钥！
+#   api-key 在此仅留占位符。真实密钥通过以下任一方式注入，绝不要提交到 Git：
+#   1. 启动参数:  java -jar ruoyi-admin.jar --ai.assistant.api-key=sk-xxxx
+#   2. 环境变量:  AI_ASSISTANT_APIKEY=sk-xxxx
+#   3. 本地覆盖文件 application-local.yml（已被 .gitignore 排除）
 ai:
   assistant:
     enabled: true
     base-url: https://open.bigmodel.cn/api/paas/v4
-    # 在此填入你的 API Key（必填，否则 AI 功能不可用）
-    api-key: <YOUR_API_KEY>
+    # 仅占位符，真实密钥勿提交（见上方安全约定）
+    api-key: ${AI_ASSISTANT_APIKEY:<YOUR_API_KEY>}
     model: glm-4-flash
     temperature: 0.3
     max-tool-rounds: 5

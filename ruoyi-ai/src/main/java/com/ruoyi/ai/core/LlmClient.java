@@ -66,6 +66,8 @@ public class LlmClient {
                 .post(RequestBody.create(body.toJSONString(), MediaType.parse("application/json")))
                 .build();
 
+        log.info("LLM 请求: url={}, bodyLen={}, body={}", request.url(), body.toJSONString().length(), abbreviate(body.toJSONString(), 800));
+
         try (Response resp = http.newCall(request).execute()) {
             String respBody = resp.body() != null ? resp.body().string() : "";
             if (!resp.isSuccessful()) {
@@ -153,9 +155,13 @@ public class LlmClient {
     }
 
     private String abbreviate(String s) {
+        return abbreviate(s, 300);
+    }
+
+    private String abbreviate(String s, int max) {
         if (s == null) {
             return "";
         }
-        return s.length() > 300 ? s.substring(0, 300) + "..." : s;
+        return s.length() > max ? s.substring(0, max) + "..." : s;
     }
 }
