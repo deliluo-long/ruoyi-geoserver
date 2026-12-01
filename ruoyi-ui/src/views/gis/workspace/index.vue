@@ -28,6 +28,15 @@
           v-hasPermi="['gis:workspace:add']"
         >新增工作空间</el-button>
       </el-col>
+      <el-col :span="1.5">
+        <el-button
+          type="info"
+          plain
+          icon="el-icon-cpu"
+          size="mini"
+          @click="handleAiSummary"
+        >AI 总结</el-button>
+      </el-col>
       <right-toolbar @queryTable="getList"></right-toolbar>
     </el-row>
 
@@ -167,6 +176,16 @@ export default {
       this.reset();
       this.open = true;
       this.title = "添加工作空间";
+    },
+    // 场景化 AI 入口：让 AI 总结所有工作空间与图层资产现状
+    handleAiSummary() {
+      const question = "请总结平台当前的 GIS 资产现状：列出所有工作空间及各自包含的图层数量和图层清单，" +
+        "并对整体数据组织给出优化建议（如工作空间划分是否合理、命名规范等）。";
+      if (this.$aiAssistant) {
+        this.$aiAssistant.open(question);
+      } else {
+        this.$message.warning("AI 助手组件未加载");
+      }
     },
     handleViewLayers(row) {
       this.$router.push({ path: '/gis/layer', query: { workspace: row.name } });

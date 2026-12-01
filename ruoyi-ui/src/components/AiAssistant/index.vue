@@ -68,6 +68,7 @@
 </template>
 
 <script>
+import Vue from 'vue'
 import { getToken } from '@/utils/auth'
 
 export default {
@@ -90,6 +91,10 @@ export default {
   },
   mounted() {
     this.checkStatus()
+    // 注册全局触发器：任何页面可通过 this.$aiAssistant.open('预置问题') 唤起
+    Vue.prototype.$aiAssistant = {
+      open: (question) => this.openWithQuestion(question)
+    }
   },
   beforeDestroy() {
     if (this.eventSource) {
@@ -99,6 +104,18 @@ export default {
   methods: {
     toggle() {
       this.visible = !this.visible
+    },
+    // 场景化入口：外部页面唤起抽屉并预置提问（传入即自动发送）
+    openWithQuestion(question) {
+      this.visible = true
+      if (question && question.trim()) {
+        // 若正在加载，先等当前流结束（简单排队：放入输入框由用户确认）
+        if (this.loading) {
+          this.input = question
+          return
+        }
+        this.quickAsk(question)
+      }
     },
     checkStatus() {
       this.$axios({

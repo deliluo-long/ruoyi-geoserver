@@ -176,6 +176,61 @@ public class GisToolRegistry {
                     return result.toJSONString();
                 });
 
+        // 9. 图层深度诊断（元数据 + 字段结构 + 预览地址），供"AI 分析"场景按钮使用
+        register("describe_layer", "深度诊断指定图层：返回类型、坐标系、边界范围、属性字段结构、WMS 预览地址、发布状态。用于图层分析与可视化建议。",
+                new LinkedHashMap<String, Object>() {{
+                    put("workspace", linkMap("type", "string", "description", "工作空间名"));
+                    put("layer_name", linkMap("type", "string", "description", "图层名"));
+                }},
+                Arrays.asList("workspace", "layer_name"),
+                args -> {
+                    String ws = args.getString("workspace");
+                    String ln = args.getString("layer_name");
+                    JSONObject detail = new JSONObject();
+
+                    GisLayer layer = layerService.getLayerDetail(ws, ln);
+                    if (layer == null) {
+                        detail.put("status", "not_found");
+                        detail.put("message", "图层不存在: " + ws + ":" + ln);
+                        return detail.toJSONString();
+                    }
+                    detail.put("status", "ok");
+                    detail.put("name", layer.getName());
+                    detail.put("title", layer.getTitle());
+                    detail.put("type", layer.getType());
+                    detail.put("srs", layer.getSrs());
+                    detail.put("style", layer.getStyleName());
+                    detail.put("enabled", layer.getEnabled());
+                    detail.put("bounds", layer.getBounds());
+                    detail.put("description", layer.getDescription());
+
+                    // 矢量图层附带字段结构
+                    if ("VECTOR".equalsIgnoreCase(layer.getType()) || "feature".equalsIgnoreCase(layer.getType())) {
+                        try {
+                            JSONObject ft = layerService.getFeatureTypeDetail(ws, ws, ln);
+                            if (ft != null && !ft.isEmpty()) {
+                                detail.put("feature_type", ft);
+                            }
+                        } catch (Exception ignore) {
+                            // 字段结构获取失败不影响主体诊断
+                        }
+                    }
+
+                    // 预览地址
+                    try {
+                        JSONObject bounds = layerService.getLayerBounds(ws, ln);
+                        if (bounds != null && !bounds.isEmpty()) {
+                            String bbox = bounds.getDoubleValue("minx") + "," + bounds.getDoubleValue("miny") + ","
+                                    + bounds.getDoubleValue("maxx") + "," + bounds.getDoubleValue("maxy");
+                            detail.put("preview_url", layerService.getWmsPreviewUrl(ws, ln, bbox, 768, 512));
+                            detail.put("bbox", bbox);
+                        }
+                    } catch (Exception ignore) {
+                        // 预览地址获取失败不影响主体诊断
+                    }
+                    return detail.toJSONString();
+                });
+
         log.info("AI 工具注册完成，共 {} 个 GIS 工具", executors.size());
     }
 

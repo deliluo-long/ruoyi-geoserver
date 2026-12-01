@@ -115,6 +115,13 @@
           <el-button
             size="mini"
             type="text"
+            icon="el-icon-cpu"
+            @click="handleAiAnalyze(scope.row)"
+            style="color: #7F77DD;"
+          >AI 分析</el-button>
+          <el-button
+            size="mini"
+            type="text"
             icon="el-icon-download"
             @click="handleExport(scope.row)"
             style="color: #E6A23C;"
@@ -327,6 +334,20 @@ export default {
       this.wmsUrl = this.geoServerUrl + '/wms?service=WMS&version=1.1.0&request=GetMap&layers=' + workspace + ':' + row.name + '&width=1024&height=768&srs=EPSG:3857&format=image/png&transparent=true'
       this.previewTitle = '图层预览 - ' + (row.title || row.name)
       this.previewOpen = true
+    },
+    // 场景化 AI 入口：唤起全局 AI 抽屉并预置图层诊断问题
+    handleAiAnalyze(row) {
+      const workspace = row.workspaceName || this.queryParams.workspace
+      const title = row.title || row.name
+      const question = `请深度分析图层 ${workspace}:${row.name}（${title}）：` +
+        `说明它的类型、坐标系、边界范围和属性字段结构，` +
+        `评估它适合做哪些空间分析（如缓冲区、相交、区域统计），并给出可视化配色建议。` +
+        `如果有预览地址请一并提供。`
+      if (this.$aiAssistant) {
+        this.$aiAssistant.open(question)
+      } else {
+        this.$message.warning('AI 助手组件未加载')
+      }
     },
     initPreviewMap() {
       if (this.previewMap) {
