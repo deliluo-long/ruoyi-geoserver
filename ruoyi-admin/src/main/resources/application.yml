@@ -140,3 +140,16 @@ geoserver:
   url: http://localhost:8081/geoserver
   username: admin
   password: geoserver
+
+# AI智能助手配置（OpenAI 兼容协议）
+# 默认对接智谱开放平台 https://open.bigmodel.cn/api/paas/v4 （glm-4-flash 免费）
+# 也可替换为 DeepSeek(https://api.deepseek.com) / 移动AIGW网关 / OneAPI 等
+ai:
+  assistant:
+    enabled: true
+    base-url: https://open.bigmodel.cn/api/paas/v4
+    # 在此填入你的 API Key（必填，否则 AI 功能不可用）
+    api-key: <YOUR_API_KEY>
+    model: glm-4-flash
+    temperature: 0.3
+    max-tool-rounds: 5

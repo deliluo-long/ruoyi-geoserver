@@ -204,6 +204,12 @@
             </dependency>
 
             <dependency>
+                <groupId>com.ruoyi</groupId>
+                <artifactId>ruoyi-ai</artifactId>
+                <version>${ruoyi.version}</version>
+            </dependency>
+
+            <dependency>
                 <groupId>it.geosolutions</groupId>
                 <artifactId>geoserver-manager</artifactId>
                 <version>${geoserver-manager.version}</version>
@@ -232,6 +238,7 @@
         <module>ruoyi-generator</module>
         <module>ruoyi-common</module>
         <module>ruoyi-gis</module>
+        <module>ruoyi-ai</module>
     </modules>
 
     <build>

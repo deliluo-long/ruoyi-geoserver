@@ -67,6 +67,12 @@
             <artifactId>ruoyi-gis</artifactId>
         </dependency>
 
+        <!-- AI智能助手模块 -->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>ruoyi-ai</artifactId>
+        </dependency>
+
     </dependencies>
 
     <build>
