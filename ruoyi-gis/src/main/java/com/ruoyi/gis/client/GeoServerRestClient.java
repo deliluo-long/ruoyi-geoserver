@@ -193,26 +193,24 @@ public class GeoServerRestClient {
     }
 
     /**
-     * 从GeoServer REST API的href链接中提取工作空间名称
-     * href格式:
-     * http://localhost:8081/geoserver/rest/workspaces/{workspace}/layers/{layer}.json
+     * 从 featureType/coverage 资源 href 中提取工作空间名称
+     * href格式: http://host/geoserver/rest/workspaces/{workspace}/datastores/{store}/featuretypes/{name}.json
      */
-    private String extractWorkspaceFromHref(String href) {
+    private String extractWorkspaceFromResourceHref(String href) {
         if (href == null || href.isEmpty()) {
             return null;
         }
         try {
-            // 提取 /workspaces/{workspace}/layers/ 部分
             int wsIndex = href.indexOf("/workspaces/");
             if (wsIndex >= 0) {
                 String afterWs = href.substring(wsIndex + "/workspaces/".length());
-                int layersIndex = afterWs.indexOf("/layers/");
-                if (layersIndex > 0) {
-                    return afterWs.substring(0, layersIndex);
+                int nextSlash = afterWs.indexOf('/');
+                if (nextSlash > 0) {
+                    return afterWs.substring(0, nextSlash);
                 }
             }
         } catch (Exception e) {
-            log.warn("Failed to extract workspace from href: {}", href);
+            log.warn("Failed to extract workspace from resource href: {}", href);
         }
         return null;
     }
@@ -866,12 +864,22 @@ public class GeoServerRestClient {
                 return null;
             }
 
-            // 4) 显式发布 featureType（配置标题；PUT file.properties 的 configure 默认可能已建）
+            // 4) 显式发布 featureType（配置标题与真实边界；PUT file.properties 默认不带 bbox，
+            //    REST 创建 featureType 也不会自动计算，缺失时 GeoServer 落库为 0,0,-1,-1 无效标记）
+            double[] bbox = computeGeoJsonBbox(features);
             String ftUrl = config.getGeoServerUrl() + "/rest/workspaces/" + workspace + "/datastores/" + storeName
                     + "/featuretypes";
+            String boundsXml = bbox != null
+                    ? "<nativeBoundingBox><minx>" + bbox[0] + "</minx><miny>" + bbox[1]
+                    + "</miny><maxx>" + bbox[2] + "</maxx><maxy>" + bbox[3]
+                    + "</maxy><crs>EPSG:4326</crs></nativeBoundingBox>"
+                    + "<latLonBoundingBox><minx>" + bbox[0] + "</minx><miny>" + bbox[1]
+                    + "</miny><maxx>" + bbox[2] + "</maxx><maxy>" + bbox[3]
+                    + "</maxy><crs>EPSG:4326</crs></latLonBoundingBox>"
+                    : "";
             String ftBody = "<featureType><name>" + layerName + "</name><nativeName>" + layerName
                     + "</nativeName><title>" + title + "</title><srs>" + srs
-                    + "</srs><enabled>true</enabled></featureType>";
+                    + "</srs><enabled>true</enabled>" + boundsXml + "</featureType>";
             try (CloseableHttpClient client = getHttpClient()) {
                 HttpPost post = new HttpPost(ftUrl);
                 post.setHeader("Content-Type", "application/xml");
@@ -887,6 +895,21 @@ public class GeoServerRestClient {
             }
             // 5) 无论第4步结果，验证图层确实可用（PUT 可能已自动建好）
             if (existsFeatureType(workspace, storeName, layerName)) {
+                // 图层已存在但可能是 PUT 自动创建（无标题/无 bbox），尝试补齐配置
+                try {
+                    String fixUrl = config.getGeoServerUrl() + "/rest/workspaces/" + workspace
+                            + "/datastores/" + storeName + "/featuretypes/" + layerName;
+                    HttpPut fix = new HttpPut(fixUrl);
+                    fix.setHeader("Content-Type", "application/xml");
+                    fix.setEntity(new StringEntity(ftBody, StandardCharsets.UTF_8));
+                    try (CloseableHttpClient client = getHttpClient();
+                         CloseableHttpResponse resp = client.execute(fix)) {
+                        log.info("Fix analysis layer config {} status: {}", layerName,
+                                resp.getStatusLine().getStatusCode());
+                    }
+                } catch (Exception ignore) {
+                    // 补齐失败不影响已验证存在的图层
+                }
                 return workspace + ":" + layerName;
             }
             return null;
@@ -894,6 +917,61 @@ public class GeoServerRestClient {
             log.error("publishAnalysisLayer 失败", e);
             return null;
         }
+    }
+
+    /** 从 GeoJSON FeatureCollection 数组计算 [minx, miny, maxx, maxy]，无有效坐标返回 null */
+    private double[] computeGeoJsonBbox(JSONArray features) {
+        double minx = Double.MAX_VALUE, miny = Double.MAX_VALUE, maxx = -Double.MAX_VALUE, maxy = -Double.MAX_VALUE;
+        boolean any = false;
+        for (int i = 0; i < features.size(); i++) {
+            JSONObject geom = features.getJSONObject(i).getJSONObject("geometry");
+            if (geom == null) {
+                continue;
+            }
+            double[] b = bboxOfCoords(geom.get("coordinates"));
+            if (b == null) {
+                continue;
+            }
+            any = true;
+            minx = Math.min(minx, b[0]);
+            miny = Math.min(miny, b[1]);
+            maxx = Math.max(maxx, b[2]);
+            maxy = Math.max(maxy, b[3]);
+        }
+        return any ? new double[]{minx, miny, maxx, maxy} : null;
+    }
+
+    /** 递归扫描 GeoJSON coordinates 结构求 bbox */
+    private double[] bboxOfCoords(Object node) {
+        if (!(node instanceof JSONArray)) {
+            return null;
+        }
+        JSONArray arr = (JSONArray) node;
+        if (arr.isEmpty()) {
+            return null;
+        }
+        Object first = arr.get(0);
+        if (first instanceof Number) {
+            if (arr.size() >= 2 && arr.get(1) instanceof Number) {
+                double x = arr.getDouble(0), y = arr.getDouble(1);
+                return new double[]{x, y, x, y};
+            }
+            return null;
+        }
+        double minx = Double.MAX_VALUE, miny = Double.MAX_VALUE, maxx = -Double.MAX_VALUE, maxy = -Double.MAX_VALUE;
+        boolean any = false;
+        for (Object child : arr) {
+            double[] b = bboxOfCoords(child);
+            if (b == null) {
+                continue;
+            }
+            any = true;
+            minx = Math.min(minx, b[0]);
+            miny = Math.min(miny, b[1]);
+            maxx = Math.max(maxx, b[2]);
+            maxy = Math.max(maxy, b[3]);
+        }
+        return any ? new double[]{minx, miny, maxx, maxy} : null;
     }
 
     /** 判断 data store 是否存在 */
@@ -942,18 +1020,26 @@ public class GeoServerRestClient {
         if (coordText == null) {
             return null;
         }
+        // 修正 Point：坐标对输出为 "x y"，POINT 直接拼接
+        if ("Point".equals(type)) {
+            return "POINT (" + coordText + ")";
+        }
         switch (type) {
-            case "Point":           return "POINT" + coordText;
-            case "LineString":      return "LINESTRING" + coordText;
-            case "Polygon":         return "POLYGON" + coordText;
-            case "MultiPoint":      return "MULTIPOINT" + coordText;
-            case "MultiLineString": return "MULTILINESTRING" + coordText;
-            case "MultiPolygon":    return "MULTIPOLYGON" + coordText;
+            case "LineString":      return "LINESTRING " + coordText;
+            case "Polygon":         return "POLYGON " + coordText;
+            case "MultiPoint":      return "MULTIPOINT " + coordText;
+            case "MultiLineString": return "MULTILINESTRING " + coordText;
+            case "MultiPolygon":    return "MULTIPOLYGON " + coordText;
             default: return null;
         }
     }
 
-    /** 递归构建 WKT 坐标串：坐标对→"(x y)"，数组层→"(child, child)" */
+    /**
+     * 递归构建 WKT 坐标串。
+     * 坐标对（Number 数组）→ "x y"（不带括号）；
+     * 数组层（环/子几何）→ "(child,child)"。
+     * 注意：坐标对不能自带括号，否则会生成 ((x y), (x y)) 这类非法 WKT。
+     */
     private String buildWktCoords(Object node) {
         if (!(node instanceof JSONArray)) {
             return null;
@@ -964,15 +1050,15 @@ public class GeoServerRestClient {
         }
         Object first = arr.get(0);
         if (first instanceof Number) {
-            // 坐标对
-            StringBuilder sb = new StringBuilder("(");
+            // 坐标对：输出 "x y"，由上层括号包裹
+            StringBuilder sb = new StringBuilder();
             for (int i = 0; i < arr.size(); i++) {
                 if (i > 0) {
                     sb.append(' ');
                 }
                 sb.append(trimNum(arr.getDouble(i)));
             }
-            return sb.append(')').toString();
+            return sb.toString();
         }
         StringBuilder sb = new StringBuilder("(");
         boolean firstItem = true;
@@ -987,7 +1073,10 @@ public class GeoServerRestClient {
             sb.append(t);
             firstItem = false;
         }
-        return sb.length() > 2 ? sb.toString() : null;
+        if (sb.length() <= 2) {
+            return null;
+        }
+        return sb.append(')').toString();
     }
 
     /** 数字格式化：整数去小数点，浮点保留 7 位（消除 GeoJSON 浮点噪声） */
@@ -1275,11 +1364,18 @@ public class GeoServerRestClient {
             try (CloseableHttpResponse response = client.execute(request)) {
                 String out = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
                 int status = response.getStatusLine().getStatusCode();
-                if (status == 200 && out != null && out.contains("\"features\"")) {
-                    return out;
+                // 严格校验：纯 JSON 才算成功（防止异常拼接体误判，与 postWpsExecute 一致）
+                if (status == 200 && out != null && out.trim().startsWith("{") && out.contains("\"features\"")) {
+                    int braceEnd = out.lastIndexOf('}');
+                    if (braceEnd < 0 || out.substring(braceEnd + 1).trim().isEmpty()) {
+                        return out;
+                    }
+                    log.error("WPS buffer 返回异常拼接体（JSON 后附异常 XML）: {}",
+                            out.substring(braceEnd + 1, Math.min(out.length(), braceEnd + 201)));
+                } else {
+                    log.error("WPS buffer 执行失败 status={} body={}",
+                            status, out == null ? "" : out.substring(0, Math.min(300, out.length())));
                 }
-                log.error("WPS buffer 执行失败 status={} body={}",
-                        status, out == null ? "" : out.substring(0, Math.min(300, out.length())));
             }
         } catch (Exception e) {
             log.error("Failed to execute WPS buffer for {}", layerFullName, e);
@@ -1337,5 +1433,137 @@ public class GeoServerRestClient {
             log.error("Failed to reset configuration", e);
         }
         return false;
+    }
+
+    // ==================== WPS 叠加/统计分析（实测验证通过的调用格式） ====================
+
+    /**
+     * 两图层相交分析（gs:IntersectionFeatureCollection，GeoJSON 输入/输出）。
+     * 注意：第一个图层必须是线或面（进程要求 polygonal/linear），点图层应作为第二输入。
+     *
+     * @param layer1 全名 workspace:layer（需为线/面）
+     * @param layer2 全名 workspace:layer
+     * @return GeoJSON 结果，失败返回 null
+     */
+    public String executeWPSIntersection(String layer1, String layer2) {
+        return executeWPSOverlay("gs:IntersectionFeatureCollection",
+                "first feature collection", layer1, "second feature collection", layer2);
+    }
+
+    /**
+     * 两图层联合分析（gs:UnionFeatureCollection，GeoJSON 输入/输出）。
+     * 两图层默认几何类型必须一致，否则进程抛 "Different default geometries"。
+     */
+    public String executeWPSUnion(String layer1, String layer2) {
+        return executeWPSOverlay("gs:UnionFeatureCollection", "first", layer1, "second", layer2);
+    }
+
+    /**
+     * 通用叠加分析执行：WFS 拉取两图层 GeoJSON → CDATA 内嵌进 WPS 请求。
+     * （WPS Reference/WFS-Body 方式在 GeoServer 2.22 有 ClassCastException 兼容问题，不可用）
+     */
+    private String executeWPSOverlay(String processId, String input1Name, String layer1,
+            String input2Name, String layer2) {
+        String f1 = getFeaturesGeoJson(layer1);
+        String f2 = getFeaturesGeoJson(layer2);
+        if (f1 == null) {
+            log.error("WPS {}: 无法获取图层 {} 的要素数据", processId, layer1);
+            return null;
+        }
+        if (f2 == null) {
+            log.error("WPS {}: 无法获取图层 {} 的要素数据", processId, layer2);
+            return null;
+        }
+        String body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                "<wps:Execute version=\"1.0.0\" service=\"WPS\"" +
+                " xmlns:wps=\"http://www.opengis.net/wps/1.0.0\"" +
+                " xmlns:ows=\"http://www.opengis.net/ows/1.1\">" +
+                "<ows:Identifier>" + processId + "</ows:Identifier>" +
+                "<wps:DataInputs>" +
+                "<wps:Input><ows:Identifier>" + input1Name + "</ows:Identifier>" +
+                "<wps:Data><wps:ComplexData mimeType=\"application/json\"><![CDATA[" + f1 + "]]></wps:ComplexData></wps:Data>" +
+                "</wps:Input>" +
+                "<wps:Input><ows:Identifier>" + input2Name + "</ows:Identifier>" +
+                "<wps:Data><wps:ComplexData mimeType=\"application/json\"><![CDATA[" + f2 + "]]></wps:ComplexData></wps:Data>" +
+                "</wps:Input>" +
+                "</wps:DataInputs>" +
+                "<wps:ResponseForm>" +
+                "<wps:RawDataOutput mimeType=\"application/json\"><ows:Identifier>result</ows:Identifier></wps:RawDataOutput>" +
+                "</wps:ResponseForm>" +
+                "</wps:Execute>";
+        return postWpsExecute(body, processId);
+    }
+
+    /**
+     * 栅格区域统计（gs:RasterZonalStatistics）。
+     * 栅格输入用 WCS 2.0.1 KVP Reference（容器内部地址）拉取 GeoTIFF；
+     * 矢量分区用 WFS GeoJSON CDATA 内嵌。分区图层必须是面要素。
+     *
+     * @param rasterLayer 栅格图层全名 workspace:layer
+     * @param vectorLayer 矢量分区图层全名（需为面）
+     * @return GeoJSON 统计结果（每个分区含 count/min/max/sum/avg），失败返回 null
+     */
+    public String executeWPSZonalStatistics(String rasterLayer, String vectorLayer) {
+        String zones = getFeaturesGeoJson(vectorLayer);
+        if (zones == null) {
+            log.error("WPS zonal: 无法获取分区图层 {} 的要素数据", vectorLayer);
+            return null;
+        }
+        // 栅格 coverageId 格式：workspace__layer（WCS 2.0.1 双下划线编码）
+        String coverageId = rasterLayer.replace(":", "__");
+        String baseUrl = config.getInternalGeoServerUrl();
+        // Reference href 中的 & 必须转义为 &amp;，否则 WPS 解析失败
+        String href = baseUrl + "/ows?service=WCS&amp;version=2.0.1&amp;request=GetCoverage"
+                + "&amp;coverageId=" + coverageId + "&amp;format=image/tiff";
+        String body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                "<wps:Execute version=\"1.0.0\" service=\"WPS\"" +
+                " xmlns:wps=\"http://www.opengis.net/wps/1.0.0\"" +
+                " xmlns:ows=\"http://www.opengis.net/ows/1.1\"" +
+                " xmlns:xlink=\"http://www.w3.org/1999/xlink\">" +
+                "<ows:Identifier>gs:RasterZonalStatistics</ows:Identifier>" +
+                "<wps:DataInputs>" +
+                "<wps:Input><ows:Identifier>data</ows:Identifier>" +
+                "<wps:Reference mimeType=\"image/tiff\" xlink:href=\"" + href + "\"/>" +
+                "</wps:Input>" +
+                "<wps:Input><ows:Identifier>zones</ows:Identifier>" +
+                "<wps:Data><wps:ComplexData mimeType=\"application/json\"><![CDATA[" + zones + "]]></wps:ComplexData></wps:Data>" +
+                "</wps:Input>" +
+                "</wps:DataInputs>" +
+                "<wps:ResponseForm>" +
+                "<wps:RawDataOutput mimeType=\"application/json\"><ows:Identifier>statistics</ows:Identifier></wps:RawDataOutput>" +
+                "</wps:ResponseForm>" +
+                "</wps:Execute>";
+        return postWpsExecute(body, "gs:RasterZonalStatistics");
+    }
+
+    /** 提交 WPS Execute 请求并校验返回 GeoJSON */
+    private String postWpsExecute(String body, String processId) {
+        try (CloseableHttpClient client = getHttpClient()) {
+            HttpPost request = new HttpPost(config.getGeoServerUrl() + "/wps");
+            request.setHeader("Content-Type", "text/xml");
+            request.setEntity(new StringEntity(body, StandardCharsets.UTF_8));
+            try (CloseableHttpResponse response = client.execute(request)) {
+                String out = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+                int status = response.getStatusLine().getStatusCode();
+                // 严格校验：必须是纯 JSON（"{"开头）且含 features；GeoServer 出错时会拼接
+                // "空 FeatureCollection + ExceptionReport XML"，单看 contains 会误判成功
+                boolean jsonShape = status == 200 && out != null
+                        && out.trim().startsWith("{") && out.contains("\"features\"");
+                if (jsonShape) {
+                    int braceEnd = out.lastIndexOf('}');
+                    if (braceEnd < 0 || out.substring(braceEnd + 1).trim().isEmpty()) {
+                        return out;
+                    }
+                    log.error("WPS {} 返回异常拼接体（JSON 后附异常 XML）: {}", processId,
+                            out.substring(braceEnd + 1, Math.min(out.length(), braceEnd + 201)));
+                } else {
+                    log.error("WPS {} 执行失败 status={} body={}", processId, status,
+                            out == null ? "" : out.substring(0, Math.min(300, out.length())));
+                }
+            }
+        } catch (Exception e) {
+            log.error("Failed to execute WPS {}", processId, e);
+        }
+        return null;
     }
 }

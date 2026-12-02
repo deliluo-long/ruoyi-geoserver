@@ -133,44 +133,43 @@ public class GisToolRegistry {
                     return legacy.toJSONString();
                 });
 
-        // 3. 相交分析
-        register("intersection_analysis", "对两个图层做相交分析（WPS vec:Intersection），返回两者重叠部分。",
+        // 3. 相交分析（gs:IntersectionFeatureCollection，实测验证可用）
+        register("intersection_analysis", "对两个图层做相交分析（gs:IntersectionFeatureCollection），返回两者重叠部分并合并属性，结果自动发布为新图层。约束：第一个图层(layer1)必须是线或面；点图层只能作为 layer2。两个图层需有空间重叠。",
                 new LinkedHashMap<String, Object>() {{
-                    put("layer1", linkMap("type", "string", "description", "第一个图层全名"));
-                    put("layer2", linkMap("type", "string", "description", "第二个图层全名"));
+                    put("layer1", linkMap("type", "string", "description", "第一个图层全名（workspace:layer，须为线或面）"));
+                    put("layer2", linkMap("type", "string", "description", "第二个图层全名（workspace:layer）"));
                 }},
                 Arrays.asList("layer1", "layer2"),
                 args -> wrapAnalysis(analysisService.intersection(
                         args.getString("layer1"), args.getString("layer2"))));
 
-        // 4. 联合分析
-        register("union_analysis", "对两个图层做联合分析（WPS vec:Union），合并两者要素。",
+        // 4. 联合分析（gs:UnionFeatureCollection，实测验证可用）
+        register("union_analysis", "对两个图层做联合分析（gs:UnionFeatureCollection），合并两者全部要素，结果自动发布为新图层。约束：两个图层的几何类型必须一致（如都是面或都是线），否则进程报错。",
                 new LinkedHashMap<String, Object>() {{
-                    put("layer1", linkMap("type", "string", "description", "第一个图层全名"));
-                    put("layer2", linkMap("type", "string", "description", "第二个图层全名"));
+                    put("layer1", linkMap("type", "string", "description", "第一个图层全名（workspace:layer）"));
+                    put("layer2", linkMap("type", "string", "description", "第二个图层全名（workspace:layer，几何类型须与 layer1 一致）"));
                 }},
                 Arrays.asList("layer1", "layer2"),
                 args -> wrapAnalysis(analysisService.union(
                         args.getString("layer1"), args.getString("layer2"))));
 
-        // 5. 差异分析
-        register("difference_analysis", "对两个图层做差异分析（WPS vec:Difference），返回 layer1 中去除与 layer2 重叠后的部分。",
+        // 5. 差异分析（JTS 本地实现：GeoServer 2.22 WPS 无 Difference 进程）
+        register("difference_analysis", "对两个图层做差异分析：返回 layer1 中去除与 layer2 重叠后的部分，结果自动发布为新图层。约束：建议两图层均为面要素，效果最佳。",
                 new LinkedHashMap<String, Object>() {{
-                    put("layer1", linkMap("type", "string", "description", "被减的图层全名"));
-                    put("layer2", linkMap("type", "string", "description", "减去的图层全名"));
+                    put("layer1", linkMap("type", "string", "description", "被减的图层全名（workspace:layer，建议为面）"));
+                    put("layer2", linkMap("type", "string", "description", "减去的图层全名（workspace:layer，建议为面）"));
                 }},
                 Arrays.asList("layer1", "layer2"),
                 args -> wrapAnalysis(analysisService.difference(
                         args.getString("layer1"), args.getString("layer2"))));
 
-        // 6. 区域统计
-        register("zonal_statistics", "栅格区域统计（WPS ras:RasterZonalStatistics）：按矢量分区统计栅格数据。",
+        // 6. 区域统计（gs:RasterZonalStatistics，实测验证可用）
+        register("zonal_statistics", "栅格区域统计（gs:RasterZonalStatistics）：按矢量分区统计栅格数据，每个分区返回 count/min/max/sum/avg。约束：raster_layer 必须是栅格(RASTER)类型图层；vector_layer 必须是面要素图层（点/线无法做分区）。",
                 new LinkedHashMap<String, Object>() {{
-                    put("raster_layer", linkMap("type", "string", "description", "栅格图层全名"));
-                    put("vector_layer", linkMap("type", "string", "description", "矢量分区图层全名"));
-                    put("attribute", linkMap("type", "string", "description", "分区标识属性名"));
+                    put("raster_layer", linkMap("type", "string", "description", "栅格图层全名（workspace:layer，须为 RASTER 类型）"));
+                    put("vector_layer", linkMap("type", "string", "description", "矢量分区图层全名（workspace:layer，须为面要素）"));
                 }},
-                Arrays.asList("raster_layer", "vector_layer", "attribute"),
+                Arrays.asList("raster_layer", "vector_layer"),
                 args -> wrapAnalysis(analysisService.zonalStatistics(
                         args.getString("raster_layer"),
                         args.getString("vector_layer"),
@@ -190,7 +189,7 @@ public class GisToolRegistry {
                 });
 
         // 8. 获取图层 WMS 预览地址
-        register("get_layer_preview_url", "获取指定图层的 WMS 预览 URL，可直接在浏览器打开查看地图。",
+        register("get_layer_preview_url", "获取指定图层的 WMS 预览 URL，可直接在浏览器打开查看地图。若图层边界无效（如 0,0,-1,-1）会自动回退到全球范围。",
                 new LinkedHashMap<String, Object>() {{
                     put("workspace", linkMap("type", "string", "description", "工作空间名"));
                     put("layer_name", linkMap("type", "string", "description", "图层名"));
@@ -199,14 +198,22 @@ public class GisToolRegistry {
                 args -> {
                     JSONObject bounds = layerService.getLayerBounds(
                             args.getString("workspace"), args.getString("layer_name"));
-                    String bbox = bounds != null && !bounds.isEmpty()
-                            ? bounds.getDoubleValue("minx") + "," + bounds.getDoubleValue("miny") + ","
-                              + bounds.getDoubleValue("maxx") + "," + bounds.getDoubleValue("maxy")
-                            : "";
+                    String bbox = "";
+                    if (bounds != null && !bounds.isEmpty()) {
+                        double minx = bounds.getDoubleValue("minx");
+                        double miny = bounds.getDoubleValue("miny");
+                        double maxx = bounds.getDoubleValue("maxx");
+                        double maxy = bounds.getDoubleValue("maxy");
+                        // 无效边界（0,0,-1,-1 或退化框）回退全球范围，避免生成不可用的预览地址
+                        if (maxx > minx && maxy > miny && !(minx == 0 && miny == 0 && maxx == -1 && maxy == -1)) {
+                            bbox = minx + "," + miny + "," + maxx + "," + maxy;
+                        }
+                    }
                     String url = layerService.getWmsPreviewUrl(
                             args.getString("workspace"), args.getString("layer_name"), bbox, 768, 512);
                     JSONObject result = new JSONObject();
                     result.put("url", url);
+                    result.put("bbox", bbox);
                     return result.toJSONString();
                 });
 
@@ -254,10 +261,20 @@ public class GisToolRegistry {
                     try {
                         JSONObject bounds = layerService.getLayerBounds(ws, ln);
                         if (bounds != null && !bounds.isEmpty()) {
-                            String bbox = bounds.getDoubleValue("minx") + "," + bounds.getDoubleValue("miny") + ","
-                                    + bounds.getDoubleValue("maxx") + "," + bounds.getDoubleValue("maxy");
-                            detail.put("preview_url", layerService.getWmsPreviewUrl(ws, ln, bbox, 768, 512));
-                            detail.put("bbox", bbox);
+                            double minx = bounds.getDoubleValue("minx");
+                            double miny = bounds.getDoubleValue("miny");
+                            double maxx = bounds.getDoubleValue("maxx");
+                            double maxy = bounds.getDoubleValue("maxy");
+                            boolean valid = maxx > minx && maxy > miny
+                                    && !(minx == 0 && miny == 0 && maxx == -1 && maxy == -1);
+                            if (valid) {
+                                String bbox = minx + "," + miny + "," + maxx + "," + maxy;
+                                detail.put("preview_url", layerService.getWmsPreviewUrl(ws, ln, bbox, 768, 512));
+                                detail.put("bbox", bbox);
+                            } else {
+                                detail.put("bounds_warning", "图层边界无效(" + minx + "," + miny + "," + maxx + "," + maxy
+                                        + ")，几何可能缺失，预览地址不可用");
+                            }
                         }
                     } catch (Exception ignore) {
                         // 预览地址获取失败不影响主体诊断

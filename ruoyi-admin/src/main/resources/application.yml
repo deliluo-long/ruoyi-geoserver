@@ -138,6 +138,10 @@ xss:
 # GeoServer配置
 geoserver:
   url: http://localhost:8081/geoserver
+  # 内部地址（WPS Reference 输入用）：GeoServer 跑在 Docker 里时，WPS 进程在容器内
+  # 回访自身 WCS 服务，宿主机 localhost:8081 容器内不可达，需配置容器内视角地址
+  # （kartoza 镜像容器内部端口 8080）。同机部署无需配置，留空则回退到 url。
+  internal-url: http://localhost:8080/geoserver
   username: admin
   password: geoserver
 

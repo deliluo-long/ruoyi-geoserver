@@ -39,6 +39,13 @@
             <version>4.5.14</version>
         </dependency>
 
+        <!-- JTS：差异分析等本地几何计算（GeoServer WPS 2.22 无 Difference 进程，需本地实现） -->
+        <dependency>
+            <groupId>org.locationtech.jts</groupId>
+            <artifactId>jts-core</artifactId>
+            <version>1.19.0</version>
+        </dependency>
+
     </dependencies>
 
 </project>
