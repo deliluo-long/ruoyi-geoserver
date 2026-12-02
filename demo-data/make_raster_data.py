@@ -67,16 +67,23 @@ for route in routes:
 
 grid = np.clip(grid, 0, 255).astype(np.uint8)
 
-# ---- 写 GeoTIFF（ModelTiepoint + ModelPixelScale）----
+# ---- 写 GeoTIFF（完整地理参考: PixelScale + Tiepoint + GeoKey EPSG:4326）----
 tiff_path = os.path.join(LOCAL, "visitor_density.tif")
 tifffile.imwrite(
     tiff_path,
     grid,
     photometric="minisblack",
     resolution=(1.0 / lon_step, 1.0 / lat_step),  # 像素/度
-    # ModelPixelScaleTag (33550): X, Y, Z 像素大小（度）
-    extratags=[(33550, 12, 3, [lon_step, lat_step, 0.0]),          # ModelPixelScaleTag: dtype=12(DOUBLE), 3个值
-               (33922, 12, 6, [0.0, 0.0, 0.0, LON_MIN, LAT_MAX, 0.0])],  # ModelTiepointTag: 6个值
+    extratags=[
+        (33550, 12, 3, [lon_step, lat_step, 0.0]),                        # ModelPixelScaleTag
+        (33922, 12, 6, [0.0, 0.0, 0.0, LON_MIN, LAT_MAX, 0.0]),           # ModelTiepointTag
+        # GeoKeyDirectoryTag(34735) 声明 EPSG:4326 地理坐标系 —— 修复 3857 重投影空白问题
+        # [Header v1.1 rev0.0 3组] + (键, 值) 对:
+        #   1024 GTModelType = 2 (ModelTypeGeographic 2D)
+        #   1025 GTRasterType = 1 (RasterPixelIsArea)
+        #   2048 GeographicType = 4326 (WGS84)
+        (34735, 3, 10, [1, 1, 0, 3, 1024, 2, 1025, 1, 2048, 4326]),
+    ],
 )
 print(f"write {tiff_path}: {W}x{H}, 值域 [{grid.min()}, {grid.max()}], {os.path.getsize(tiff_path)} bytes")
 

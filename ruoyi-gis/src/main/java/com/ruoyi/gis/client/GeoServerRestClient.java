@@ -769,6 +769,236 @@ public class GeoServerRestClient {
     }
 
     /**
+     * 发布分析结果为图层（GeoJSON -> GeoTools Properties 文件 -> featureType）
+     * Properties 通道已在 demo 数据验证可行；GeoJSON data store 需扩展 jar 不可用。
+     * 上传通道：PUT /rest/workspaces/{ws}/datastores/{store}/file.properties
+     * （GeoServer 自动落盘到 store directory 并按 nativeName 识别）
+     *
+     * @param featuresJson WPS/分析输出的 GeoJSON FeatureCollection 字符串
+     * @return 成功返回图层全名 workspace:layerName，失败返回 null
+     */
+    public String publishAnalysisLayer(String workspace, String storeName, String layerName, String title,
+            String featuresJson, String srs) {
+        try {
+            JSONObject fc = JSON.parseObject(featuresJson);
+            JSONArray features = fc.getJSONArray("features");
+            if (features == null || features.isEmpty()) {
+                log.warn("publishAnalysisLayer: 输入无要素");
+                return null;
+            }
+
+            // 1) GeoJSON -> properties 行（几何转 WKT，属性 | 分隔，分隔符转义为全角）
+            JSONObject first = features.getJSONObject(0);
+            JSONObject firstProps = first.getJSONObject("properties");
+            List<String> propNames = new ArrayList<>();
+            if (firstProps != null) {
+                for (String k : firstProps.keySet()) {
+                    propNames.add(k);
+                }
+            }
+            StringBuilder sb = new StringBuilder("_=");
+            for (String p : propNames) {
+                sb.append(p).append(":String,");
+            }
+            sb.append("geom:Geometry:srid=4326\n");
+
+            for (int i = 0; i < features.size(); i++) {
+                JSONObject feat = features.getJSONObject(i);
+                JSONObject props = feat.getJSONObject("properties");
+                JSONObject geom = feat.getJSONObject("geometry");
+                String wkt = geoJsonToWkt(geom);
+                if (wkt == null) {
+                    continue;
+                }
+                sb.append("f").append(String.format("%03d", i + 1)).append('=');
+                for (String p : propNames) {
+                    Object v = props == null ? null : props.get(p);
+                    String s = v == null ? "" : String.valueOf(v).replace("|", "｜").replace("=", "＝");
+                    sb.append(s).append('|');
+                }
+                sb.append(wkt).append('\n');
+            }
+            String propsContent = sb.toString();
+
+            // 2) 确保 analysis store 存在（Properties 类型，指向 data/analysis 目录）
+            if (!existsDataStore(workspace, storeName)) {
+                String createStoreBody = "{\"dataStore\":{\"name\":\"" + storeName
+                        + "\",\"type\":\"Properties\",\"enabled\":true,"
+                        + "\"connectionParameters\":{\"entry\":["
+                        + "{\"@key\":\"directory\",\"$\":\"file:/opt/geoserver/data_dir/data/analysis\"},"
+                        + "{\"@key\":\"charset\",\"$\":\"UTF-8\"}]}}}";
+                try (CloseableHttpClient client = getHttpClient()) {
+                    HttpPost req = new HttpPost(
+                            config.getGeoServerUrl() + "/rest/workspaces/" + workspace + "/datastores");
+                    req.setHeader("Content-Type", "application/json");
+                    req.setEntity(new StringEntity(createStoreBody, StandardCharsets.UTF_8));
+                    try (CloseableHttpResponse resp = client.execute(req)) {
+                        int code = resp.getStatusLine().getStatusCode();
+                        log.info("Create analysis store {} status: {}", storeName, code);
+                        if (code != 201 && code != 200) {
+                            log.error("Create store failed: {}",
+                                    EntityUtils.toString(resp.getEntity(), StandardCharsets.UTF_8));
+                            return null;
+                        }
+                    }
+                }
+            }
+
+            // 3) 通过 REST resource API 上传 properties 内容
+            //    PUT /rest/resource/data/analysis/{layer}.properties（需目录已存在且属主正确）
+            String uploadUrl = config.getGeoServerUrl() + "/rest/resource/data/analysis/"
+                    + layerName + ".properties";
+            try (CloseableHttpClient client = getHttpClient()) {
+                HttpPut put = new HttpPut(uploadUrl);
+                put.setHeader("Content-Type", "text/plain");
+                put.setEntity(new StringEntity(propsContent, StandardCharsets.UTF_8));
+                try (CloseableHttpResponse resp = client.execute(put)) {
+                    int code = resp.getStatusLine().getStatusCode();
+                    log.info("Upload properties via resource API status: {}", code);
+                    if (code != 200 && code != 201) {
+                        log.error("Resource upload failed: {}",
+                                EntityUtils.toString(resp.getEntity(), StandardCharsets.UTF_8));
+                        return null;
+                    }
+                }
+            } catch (Exception e) {
+                log.error("Resource upload failed", e);
+                return null;
+            }
+
+            // 4) 显式发布 featureType（配置标题；PUT file.properties 的 configure 默认可能已建）
+            String ftUrl = config.getGeoServerUrl() + "/rest/workspaces/" + workspace + "/datastores/" + storeName
+                    + "/featuretypes";
+            String ftBody = "<featureType><name>" + layerName + "</name><nativeName>" + layerName
+                    + "</nativeName><title>" + title + "</title><srs>" + srs
+                    + "</srs><enabled>true</enabled></featureType>";
+            try (CloseableHttpClient client = getHttpClient()) {
+                HttpPost post = new HttpPost(ftUrl);
+                post.setHeader("Content-Type", "application/xml");
+                post.setEntity(new StringEntity(ftBody, StandardCharsets.UTF_8));
+                try (CloseableHttpResponse resp = client.execute(post)) {
+                    int code = resp.getStatusLine().getStatusCode();
+                    log.info("Publish analysis layer {} status: {}", layerName, code);
+                    // 201=新建成功; 409/500=可能 PUT 时已自动创建，验证存在即可
+                    if (code == 201) {
+                        return workspace + ":" + layerName;
+                    }
+                }
+            }
+            // 5) 无论第4步结果，验证图层确实可用（PUT 可能已自动建好）
+            if (existsFeatureType(workspace, storeName, layerName)) {
+                return workspace + ":" + layerName;
+            }
+            return null;
+        } catch (Exception e) {
+            log.error("publishAnalysisLayer 失败", e);
+            return null;
+        }
+    }
+
+    /** 判断 data store 是否存在 */
+    private boolean existsDataStore(String workspace, String storeName) {
+        String url = config.getGeoServerUrl() + "/rest/workspaces/" + workspace + "/datastores/"
+                + storeName + ".json";
+        try (CloseableHttpClient client = getHttpClient()) {
+            HttpGet request = new HttpGet(url);
+            request.setHeader("Accept", "application/json");
+            try (CloseableHttpResponse response = client.execute(request)) {
+                return response.getStatusLine().getStatusCode() == 200;
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** 判断 featureType 是否存在 */
+    private boolean existsFeatureType(String workspace, String storeName, String layerName) {
+        String url = config.getGeoServerUrl() + "/rest/workspaces/" + workspace + "/datastores/" + storeName
+                + "/featuretypes/" + layerName + ".json";
+        try (CloseableHttpClient client = getHttpClient()) {
+            HttpGet request = new HttpGet(url);
+            request.setHeader("Accept", "application/json");
+            try (CloseableHttpResponse response = client.execute(request)) {
+                return response.getStatusLine().getStatusCode() == 200;
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * GeoJSON geometry 对象转 WKT（Point/LineString/Polygon 及 Multi 系全覆盖）
+     */
+    private String geoJsonToWkt(JSONObject geom) {
+        if (geom == null) {
+            return null;
+        }
+        String type = geom.getString("type");
+        Object coords = geom.get("coordinates");
+        if (type == null || coords == null) {
+            return null;
+        }
+        String coordText = buildWktCoords(coords);
+        if (coordText == null) {
+            return null;
+        }
+        switch (type) {
+            case "Point":           return "POINT" + coordText;
+            case "LineString":      return "LINESTRING" + coordText;
+            case "Polygon":         return "POLYGON" + coordText;
+            case "MultiPoint":      return "MULTIPOINT" + coordText;
+            case "MultiLineString": return "MULTILINESTRING" + coordText;
+            case "MultiPolygon":    return "MULTIPOLYGON" + coordText;
+            default: return null;
+        }
+    }
+
+    /** 递归构建 WKT 坐标串：坐标对→"(x y)"，数组层→"(child, child)" */
+    private String buildWktCoords(Object node) {
+        if (!(node instanceof JSONArray)) {
+            return null;
+        }
+        JSONArray arr = (JSONArray) node;
+        if (arr.isEmpty()) {
+            return null;
+        }
+        Object first = arr.get(0);
+        if (first instanceof Number) {
+            // 坐标对
+            StringBuilder sb = new StringBuilder("(");
+            for (int i = 0; i < arr.size(); i++) {
+                if (i > 0) {
+                    sb.append(' ');
+                }
+                sb.append(trimNum(arr.getDouble(i)));
+            }
+            return sb.append(')').toString();
+        }
+        StringBuilder sb = new StringBuilder("(");
+        boolean firstItem = true;
+        for (Object child : arr) {
+            String t = buildWktCoords(child);
+            if (t == null) {
+                continue;
+            }
+            if (!firstItem) {
+                sb.append(", ");
+            }
+            sb.append(t);
+            firstItem = false;
+        }
+        return sb.length() > 2 ? sb.toString() : null;
+    }
+
+    /** 数字格式化：整数去小数点，浮点保留 7 位（消除 GeoJSON 浮点噪声） */
+    private String trimNum(double d) {
+        if (d == Math.floor(d) && !Double.isInfinite(d)) {
+            return String.valueOf((long) d);
+        }
+        return String.valueOf(Math.round(d * 1e7) / 1e7);
+    }
+
+    /**
      * 发布栅格图层
      */
     public boolean publishRasterLayer(String workspace, String storeName, String coverageName, String title,

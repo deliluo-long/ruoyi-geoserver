@@ -81,7 +81,7 @@ public class GisToolRegistry {
                 });
 
         // 2. 缓冲区分析
-        register("buffer_analysis", "对指定图层做缓冲区分析（WPS gs:BufferFeatureCollection），返回缓冲后的 GeoJSON 要素集合，原属性保留。米制距离会自动换算为图层的经纬度单位。",
+        register("buffer_analysis", "对指定图层做缓冲区分析（WPS gs:BufferFeatureCollection），并把结果自动发布为新图层（如图层名_buffer_50m），返回要素统计与已发布的图层全名，用户可在图层管理页预览。米制距离会自动换算为图层的经纬度单位。",
                 new LinkedHashMap<String, Object>() {{
                     put("layer_name", linkMap("type", "string", "description", "图层全名，如 workspace:layername"));
                     put("distance", linkMap("type", "number", "description", "缓冲距离数值"));
@@ -93,32 +93,44 @@ public class GisToolRegistry {
                             args.getString("layer_name"),
                             args.getDoubleValue("distance"),
                             args.getString("unit"));
-                    JSONObject result = new JSONObject();
                     if (raw == null || raw.isEmpty()) {
-                        result.put("status", "error");
-                        result.put("message", "缓冲区分析执行失败，请确认图层存在且为矢量图层");
-                        return result.toJSONString();
+                        JSONObject err = new JSONObject();
+                        err.put("status", "error");
+                        err.put("message", "缓冲区分析执行失败，请确认图层存在且为矢量图层");
+                        return err.toJSONString();
                     }
-                    // 结果可能很大，截断保护上下文（保留要素统计与首个示例）
+                    // buffer() 已返回 {status, result, publishedLayer, featureCount} 包装
                     try {
-                        JSONObject fc = JSON.parseObject(raw);
-                        JSONArray features = fc.getJSONArray("features");
-                        JSONObject summary = new JSONObject();
-                        summary.put("status", "success");
-                        summary.put("buffered_feature_count", features == null ? 0 : features.size());
-                        if (features != null && !features.isEmpty()) {
-                            JSONObject first = features.getJSONObject(0);
-                            summary.put("geometry_type", first.getJSONObject("geometry") != null
-                                    ? first.getJSONObject("geometry").getString("type") : null);
-                            summary.put("first_feature_properties", first.getJSONObject("properties"));
+                        JSONObject wrapped = JSON.parseObject(raw);
+                        if (wrapped.containsKey("status")) {
+                            // 内层 GeoJSON 可能很大，替换为统计摘要保护上下文
+                            String inner = wrapped.getString("result");
+                            if (inner != null && inner.length() > 3000) {
+                                try {
+                                    JSONObject fc = JSON.parseObject(inner);
+                                    JSONArray feats = fc.getJSONArray("features");
+                                    JSONObject summary = new JSONObject();
+                                    if (feats != null && !feats.isEmpty()) {
+                                        JSONObject g = feats.getJSONObject(0).getJSONObject("geometry");
+                                        summary.put("first_geometry_type", g != null ? g.getString("type") : null);
+                                        summary.put("first_properties", feats.getJSONObject(0).getJSONObject("properties"));
+                                    }
+                                    summary.put("full_geojson_bytes", inner.length());
+                                    wrapped.put("result_summary", summary);
+                                    wrapped.remove("result");
+                                } catch (Exception ignore) {
+                                    wrapped.put("result", inner.substring(0, 3000));
+                                }
+                            }
+                            return wrapped.toJSONString();
                         }
-                        summary.put("full_geojson_bytes", raw.length());
-                        return summary.toJSONString();
-                    } catch (Exception e) {
-                        result.put("status", "success_raw");
-                        result.put("result", raw.length() > 4000 ? raw.substring(0, 4000) : raw);
-                        return result.toJSONString();
+                    } catch (Exception ignore) {
+                        // 老格式（纯 GeoJSON）直接截断
                     }
+                    JSONObject legacy = new JSONObject();
+                    legacy.put("status", "success_raw");
+                    legacy.put("result", raw.length() > 3000 ? raw.substring(0, 3000) : raw);
+                    return legacy.toJSONString();
                 });
 
         // 3. 相交分析
