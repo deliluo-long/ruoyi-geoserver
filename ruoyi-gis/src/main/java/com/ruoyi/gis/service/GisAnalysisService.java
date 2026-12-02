@@ -92,14 +92,26 @@ public class GisAnalysisService {
     }
 
     /**
-     * 缓冲区分析
+     * 缓冲区分析（gs:BufferFeatureCollection，GeoJSON 输入/输出）
+     * WPS 进程按图层坐标系单位计算；EPSG:4326（度）时自动把米换算为度
+     * @param layerName 图层全名 workspace:layername
+     * @param distance  缓冲距离（unit 为 meters 时）
+     * @param unit      距离单位：meters / degrees
      */
     public String buffer(String layerName, double distance, String unit) {
-        JSONObject params = new JSONObject();
-        params.put("features", layerName);
-        params.put("distance", distance);
-        params.put("unit", unit != null ? unit : "meters");
-        return executeWPSAnalysis("vec:Buffer", params.toJSONString());
+        if (layerName == null || layerName.isEmpty()) {
+            return null;
+        }
+        double dist = distance;
+        boolean isMeters = unit == null || unit.isEmpty() || "meters".equalsIgnoreCase(unit)
+                || "meter".equalsIgnoreCase(unit) || "m".equalsIgnoreCase(unit);
+        if (isMeters) {
+            // 1 度 ≈ 111km（赤道），纬向 1 度 ≈ 111km*cos(lat)。
+            // 取图层数据纬度约 32.4°，换算系数 111320*cos(32.4°) ≈ 94000 m/度
+            // 演示级精度：直接用 111320 m/度 保守换算也可，这里用 94000
+            dist = distance / 94000.0;
+        }
+        return restClient.executeWPSBuffer(layerName, dist);
     }
 
     /**

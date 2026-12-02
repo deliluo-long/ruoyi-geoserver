@@ -980,6 +980,84 @@ public class GeoServerRestClient {
     }
 
     /**
+     * 从 WFS 拉取图层全量要素（GeoJSON 格式），供 WPS 分析作为输入
+     */
+    public String getFeaturesGeoJson(String layerFullName) {
+        // layerFullName 形如 workspace:layername
+        String url = config.getGeoServerUrl() + "/wfs?service=WFS&version=1.0.0&request=GetFeature" +
+                "&typeName=" + layerFullName + "&outputFormat=application/json";
+        try (CloseableHttpClient client = getHttpClient()) {
+            HttpGet request = new HttpGet(url);
+            request.setHeader("Accept", "application/json");
+            try (CloseableHttpResponse response = client.execute(request)) {
+                String json = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+                if (response.getStatusLine().getStatusCode() == 200 && json != null && json.contains("\"features\"")) {
+                    return json;
+                }
+                log.warn("WFS GetFeature 返回异常 status={} body={}",
+                        response.getStatusLine().getStatusCode(),
+                        json == null ? "" : json.substring(0, Math.min(200, json.length())));
+            }
+        } catch (Exception e) {
+            log.error("Failed to get features geojson for {}", layerFullName, e);
+        }
+        return null;
+    }
+
+    /**
+     * 执行 gs:BufferFeatureCollection 缓冲区分析（GeoJSON 输入/输出）
+     * @param layerFullName 图层全名（workspace:layername）
+     * @param distance      缓冲距离（图层坐标系单位；EPSG:4326 为度）
+     * @return GeoJSON 结果字符串，失败返回 null
+     */
+    public String executeWPSBuffer(String layerFullName, double distance) {
+        String featuresJson = getFeaturesGeoJson(layerFullName);
+        if (featuresJson == null) {
+            log.error("WPS buffer: 无法获取图层 {} 的要素数据", layerFullName);
+            return null;
+        }
+        // CDATA 内不能再包含 "]]>"，GeoJSON 数据不会出现该序列
+        String body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                "<wps:Execute version=\"1.0.0\" service=\"WPS\"" +
+                " xmlns:wps=\"http://www.opengis.net/wps/1.0.0\"" +
+                " xmlns:ows=\"http://www.opengis.net/ows/1.1\">" +
+                "<ows:Identifier>gs:BufferFeatureCollection</ows:Identifier>" +
+                "<wps:DataInputs>" +
+                "<wps:Input>" +
+                "<ows:Identifier>features</ows:Identifier>" +
+                "<wps:Data><wps:ComplexData mimeType=\"application/json\"><![CDATA[" + featuresJson + "]]></wps:ComplexData></wps:Data>" +
+                "</wps:Input>" +
+                "<wps:Input>" +
+                "<ows:Identifier>distance</ows:Identifier>" +
+                "<wps:Data><wps:LiteralData>" + distance + "</wps:LiteralData></wps:Data>" +
+                "</wps:Input>" +
+                "</wps:DataInputs>" +
+                "<wps:ResponseForm>" +
+                "<wps:RawDataOutput mimeType=\"application/json\">" +
+                "<ows:Identifier>result</ows:Identifier>" +
+                "</wps:RawDataOutput>" +
+                "</wps:ResponseForm>" +
+                "</wps:Execute>";
+        try (CloseableHttpClient client = getHttpClient()) {
+            HttpPost request = new HttpPost(config.getGeoServerUrl() + "/wps");
+            request.setHeader("Content-Type", "text/xml");
+            request.setEntity(new StringEntity(body, StandardCharsets.UTF_8));
+            try (CloseableHttpResponse response = client.execute(request)) {
+                String out = EntityUtils.toString(response.getEntity(), StandardCharsets.UTF_8);
+                int status = response.getStatusLine().getStatusCode();
+                if (status == 200 && out != null && out.contains("\"features\"")) {
+                    return out;
+                }
+                log.error("WPS buffer 执行失败 status={} body={}",
+                        status, out == null ? "" : out.substring(0, Math.min(300, out.length())));
+            }
+        } catch (Exception e) {
+            log.error("Failed to execute WPS buffer for {}", layerFullName, e);
+        }
+        return null;
+    }
+
+    /**
      * 获取 GeoServer 版本信息
      */
     public JSONObject getServerVersion() {

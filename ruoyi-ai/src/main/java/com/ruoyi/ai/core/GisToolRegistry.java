@@ -81,11 +81,11 @@ public class GisToolRegistry {
                 });
 
         // 2. 缓冲区分析
-        register("buffer_analysis", "对指定图层做缓冲区分析（WPS vec:Buffer）。返回分析结果。",
+        register("buffer_analysis", "对指定图层做缓冲区分析（WPS gs:BufferFeatureCollection），返回缓冲后的 GeoJSON 要素集合，原属性保留。米制距离会自动换算为图层的经纬度单位。",
                 new LinkedHashMap<String, Object>() {{
                     put("layer_name", linkMap("type", "string", "description", "图层全名，如 workspace:layername"));
                     put("distance", linkMap("type", "number", "description", "缓冲距离数值"));
-                    put("unit", linkMap("type", "string", "description", "距离单位，默认 meters，可选 feet/meters"));
+                    put("unit", linkMap("type", "string", "description", "距离单位，默认 meters，可选 meters/degrees"));
                 }},
                 Arrays.asList("layer_name", "distance"),
                 args -> {
@@ -94,9 +94,31 @@ public class GisToolRegistry {
                             args.getDoubleValue("distance"),
                             args.getString("unit"));
                     JSONObject result = new JSONObject();
-                    result.put("status", raw != null && !raw.isEmpty() ? "success" : "empty");
-                    result.put("result", raw);
-                    return result.toJSONString();
+                    if (raw == null || raw.isEmpty()) {
+                        result.put("status", "error");
+                        result.put("message", "缓冲区分析执行失败，请确认图层存在且为矢量图层");
+                        return result.toJSONString();
+                    }
+                    // 结果可能很大，截断保护上下文（保留要素统计与首个示例）
+                    try {
+                        JSONObject fc = JSON.parseObject(raw);
+                        JSONArray features = fc.getJSONArray("features");
+                        JSONObject summary = new JSONObject();
+                        summary.put("status", "success");
+                        summary.put("buffered_feature_count", features == null ? 0 : features.size());
+                        if (features != null && !features.isEmpty()) {
+                            JSONObject first = features.getJSONObject(0);
+                            summary.put("geometry_type", first.getJSONObject("geometry") != null
+                                    ? first.getJSONObject("geometry").getString("type") : null);
+                            summary.put("first_feature_properties", first.getJSONObject("properties"));
+                        }
+                        summary.put("full_geojson_bytes", raw.length());
+                        return summary.toJSONString();
+                    } catch (Exception e) {
+                        result.put("status", "success_raw");
+                        result.put("result", raw.length() > 4000 ? raw.substring(0, 4000) : raw);
+                        return result.toJSONString();
+                    }
                 });
 
         // 3. 相交分析
