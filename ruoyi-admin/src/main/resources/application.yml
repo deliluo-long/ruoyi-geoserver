@@ -146,8 +146,8 @@ geoserver:
   password: geoserver
 
 # AI智能助手配置（OpenAI 兼容协议）
-# 默认对接智谱开放平台 https://open.bigmodel.cn/api/paas/v4 （glm-4-flash 免费）
-# 也可替换为 DeepSeek(https://api.deepseek.com) / 移动AIGW网关 / OneAPI 等
+# 默认对接移动 AIGW 网关（内网） http://aigw-api.cmsrservice.com/v1
+# 也可替换为智谱 https://open.bigmodel.cn/api/paas/v4 / DeepSeek(https://api.deepseek.com) / OneAPI 等
 #
 # ⚠️ 安全约定（重要）：本文件不入库真实密钥！
 #   api-key 在此仅留占位符。真实密钥通过以下任一方式注入，绝不要提交到 Git：
@@ -157,9 +157,9 @@ geoserver:
 ai:
   assistant:
     enabled: true
-    base-url: https://open.bigmodel.cn/api/paas/v4
+    base-url: http://aigw-api.cmsrservice.com/v1
     # 仅占位符，真实密钥勿提交（见上方安全约定）
     api-key: ${AI_ASSISTANT_APIKEY:<YOUR_API_KEY>}
-    model: glm-4-flash
+    model: GLM-5.3-Flash
     temperature: 0.3
     max-tool-rounds: 5

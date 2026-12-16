@@ -107,6 +107,7 @@ public class LlmClient {
                 .url(props.getBaseUrl() + "/chat/completions")
                 .header("Authorization", "Bearer " + props.getApiKey())
                 .header("Content-Type", "application/json")
+                .header("Accept", "text/event-stream")
                 .post(RequestBody.create(body.toJSONString(), MediaType.parse("application/json")))
                 .build();
 
