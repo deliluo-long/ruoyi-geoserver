@@ -120,8 +120,9 @@ export default {
   height: 50px;
   overflow: hidden;
   position: relative;
-  background: #002140;
-  box-shadow: 0 1px 4px rgba(0,21,41,.12);
+  background: #f4f4f2;
+  border-bottom: 1px solid #d9d9d6;
+  box-shadow: none;
   display: flex;
   align-items: center;
   box-sizing: border-box;
@@ -130,7 +131,7 @@ export default {
     line-height: 46px;
     height: 100%;
     cursor: pointer;
-    transition: background .3s;
+    transition: background .2s cubic-bezier(0.2, 0.7, 0.1, 1);
     -webkit-tap-highlight-color:transparent;
     display: flex;
     align-items: center;
@@ -138,7 +139,7 @@ export default {
     margin-right: 8px;
 
     &:hover {
-      background: rgba(255, 255, 255, .08)
+      background: #e4e4e0
     }
   }
 
@@ -181,15 +182,15 @@ export default {
       padding: 0 8px;
       height: 100%;
       font-size: 18px;
-      color: rgba(255, 255, 255, .75);
+      color: #161616;
       vertical-align: text-bottom;
 
       &.hover-effect {
         cursor: pointer;
-        transition: background .3s;
+        transition: background .2s cubic-bezier(0.2, 0.7, 0.1, 1);
 
         &:hover {
-          background: rgba(255, 255, 255, .08)
+          background: #e4e4e0
         }
       }
     }
@@ -207,8 +208,8 @@ export default {
           cursor: pointer;
           width: 30px;
           height: 30px;
-          border-radius: 50%;
-          border: 2px solid rgba(255, 255, 255, .2);
+          border-radius: 0;
+          border: 2px solid #161616;
         }
 
         .user-nickname{
@@ -217,7 +218,7 @@ export default {
           left: 2px;
           font-size: 14px;
           font-weight: bold;
-          color: rgba(255, 255, 255, .9);
+          color: #161616;
         }
 
         .el-icon-caret-bottom {

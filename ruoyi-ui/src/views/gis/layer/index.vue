@@ -9,7 +9,7 @@
             :label="ws.name"
             :value="ws.name"
           >
-            <i class="el-icon-folder-opened" style="color: #409EFF; margin-right: 5px;"></i>
+            <i class="el-icon-folder-opened" style="margin-right: 5px;"></i>
             {{ ws.name }}
           </el-option>
         </el-select>
@@ -46,7 +46,7 @@
     <el-table v-loading="loading" :data="layerList" border stripe>
       <el-table-column label="序号" type="index" width="60" align="center">
         <template slot-scope="scope">
-          <i class="el-icon-map" style="color: #67C23A; margin-right: 5px;"></i>
+          <i class="el-icon-map" style="margin-right: 5px;"></i>
           {{ scope.$index + 1 }}
         </template>
       </el-table-column>
@@ -67,7 +67,7 @@
       </el-table-column>
       <el-table-column label="标题" prop="title" :show-overflow-tooltip="true">
         <template slot-scope="scope">
-          <i class="el-icon-document" style="color: #E6A23C; margin-right: 5px;"></i>
+          <i class="el-icon-document" style="margin-right: 5px;"></i>
           {{ scope.row.title || '-' }}
         </template>
       </el-table-column>
@@ -82,7 +82,7 @@
       </el-table-column>
       <el-table-column label="边界范围" prop="bounds" width="280" :show-overflow-tooltip="true">
         <template slot-scope="scope">
-          <span v-if="scope.row.bounds" style="font-size: 12px; color: #909399;">
+          <span v-if="scope.row.bounds" style="font-size: 12px; color: var(--ef-ink-2);">
             <i class="el-icon-aim" style="margin-right: 3px;"></i>{{ scope.row.bounds }}
           </span>
           <span v-else>-</span>
@@ -103,28 +103,24 @@
             type="text"
             icon="el-icon-zoom-in"
             @click="handlePreview(scope.row)"
-            style="color: #409EFF;"
           >预览</el-button>
           <el-button
             size="mini"
             type="text"
             icon="el-icon-info"
             @click="handleDetail(scope.row)"
-            style="color: #909399;"
           >详情</el-button>
           <el-button
             size="mini"
             type="text"
             icon="el-icon-cpu"
             @click="handleAiAnalyze(scope.row)"
-            style="color: #7F77DD;"
           >AI 分析</el-button>
           <el-button
             size="mini"
             type="text"
             icon="el-icon-download"
             @click="handleExport(scope.row)"
-            style="color: #E6A23C;"
           >导出</el-button>
           <el-button
             size="mini"
@@ -132,7 +128,6 @@
             icon="el-icon-delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['gis:layer:remove']"
-            style="color: #F56C6C;"
           >删除</el-button>
         </template>
       </el-table-column>

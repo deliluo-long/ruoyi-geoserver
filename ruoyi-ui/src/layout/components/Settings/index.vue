@@ -292,7 +292,7 @@ export default {
         height: 100%;
         padding-top: 15px;
         padding-left: 24px;
-        color: #1890ff;
+        color: #161616;
         font-weight: 700;
         font-size: 14px;
       }
@@ -342,8 +342,8 @@ export default {
     cursor: pointer;
     width: 56px;
     height: 48px;
-    border-radius: 4px;
-    background: #f0f2f5;
+    border-radius: 0;
+    background: var(--ef-chip, #e4e4e0);
     border: 2px solid transparent;
   }
 
@@ -355,34 +355,34 @@ export default {
     }
     b:last-child {
       width: 30%;
-      background: #1b2a47;
+      background: #161616;
       position: absolute;
       height: 100%;
       top: 0;
-      border-radius: 4px 0 0 4px;
+      border-radius: 0;
     }
   }
   .mix {
     b:first-child {
-      border-radius: 4px 4px 0 0;
+      border-radius: 0;
       display: block;
       height: 30%;
-      background: #1b2a47;
+      background: #161616;
     }
     b:last-child {
       width: 30%;
-      background: #1b2a47;
+      background: #161616;
       position: absolute;
       height: 70%;
-      border-radius: 0 0 0 4px;
+      border-radius: 0;
     }
   }
   .top {
     b:first-child {
       display: block;
       height: 30%;
-      background: #1b2a47;
-      border-radius: 4px 4px 0 0;
+      background: #161616;
+      border-radius: 0;
     }
   }
 }

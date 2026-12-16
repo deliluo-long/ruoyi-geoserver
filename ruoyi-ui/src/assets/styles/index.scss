@@ -4,6 +4,9 @@
 @import './element-ui.scss';
 @import './sidebar.scss';
 @import './btn.scss';
+/* 终末地风格：上游完整组件套件 + RuoYi 适配层（放最后以覆盖 Element 默认样式） */
+@import './endfield.css';
+@import './endfield-ruoyi.scss';
 
 body {
   height: 100%;

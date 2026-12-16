@@ -155,18 +155,29 @@ export default {
   justify-content: center;
   align-items: center;
   height: 100%;
-  background-image: url("../assets/images/login-background.jpg");
-  background-size: cover;
+  background: var(--ef-paper, #f4f4f2);
+  position: relative;
+}
+/* 顶部三色条（页面开始，只此一处） */
+.register::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #ff00f0 0 33.4%, var(--ef-signal, #fffa00) 33.4% 66.7%, #00ffa2 66.7% 100%);
 }
 .title {
   margin: 0px auto 30px auto;
   text-align: center;
-  color: #707070;
+  color: var(--ef-ink, #161616);
+  font-weight: 700;
 }
 
 .register-form {
-  border-radius: 6px;
-  background: #ffffff;
+  border-radius: 0;
+  background: var(--ef-panel, #ffffff);
+  border: 1px solid var(--ef-ink, #161616);
+  border-top: 5px solid var(--ef-ink, #161616);
   width: 400px;
   padding: 25px 25px 5px 25px;
   .el-input {

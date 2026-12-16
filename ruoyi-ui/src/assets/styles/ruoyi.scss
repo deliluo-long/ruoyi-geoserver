@@ -279,11 +279,11 @@
   overflow: hidden;
 }
 
-/* 拖拽列样式 */
+/* 拖拽列样式（终末地：黄块拖拽提示，压墨字） */
 .sortable-ghost {
   opacity: .8;
-  color: #fff !important;
-  background: #42b983 !important;
+  color: var(--ef-on-signal, #161616) !important;
+  background: var(--ef-signal, #fffa00) !important;
 }
 
 .top-right-btn {

@@ -84,47 +84,30 @@ export default {
     font-size: 12px;
     position: relative;
     overflow: hidden;
-    color: #666;
-    background: #fff;
-    box-shadow: 4px 4px 40px rgba(0, 0, 0, .05);
-    border-color: rgba(0, 0, 0, .05);
+    color: var(--ef-ink, #161616);
+    background: var(--ef-panel, #fff);
+    box-shadow: none;
+    border: 1px solid var(--ef-rule, #d9d9d6);
+    border-top: 5px solid var(--ef-ink, #161616);
 
     &:hover {
       .card-panel-icon-wrapper {
-        color: #fff;
+        color: var(--ef-on-signal, #161616);
       }
 
-      .icon-people {
-        background: #40c9c6;
-      }
-
-      .icon-message {
-        background: #36a3f7;
-      }
-
-      .icon-money {
-        background: #f4516c;
-      }
-
+      .icon-people,
+      .icon-message,
+      .icon-money,
       .icon-shopping {
-        background: #34bfa3
+        background: var(--ef-signal, #fffa00);
       }
     }
 
-    .icon-people {
-      color: #40c9c6;
-    }
-
-    .icon-message {
-      color: #36a3f7;
-    }
-
-    .icon-money {
-      color: #f4516c;
-    }
-
+    .icon-people,
+    .icon-message,
+    .icon-money,
     .icon-shopping {
-      color: #34bfa3
+      color: var(--ef-ink-2, #5c5c5c);
     }
 
     .card-panel-icon-wrapper {
@@ -132,7 +115,7 @@ export default {
       margin: 14px 0 0 14px;
       padding: 16px;
       transition: all 0.38s ease-out;
-      border-radius: 6px;
+      border-radius: 0;
     }
 
     .card-panel-icon {
@@ -148,13 +131,18 @@ export default {
 
       .card-panel-text {
         line-height: 18px;
-        color: rgba(0, 0, 0, 0.45);
+        color: var(--ef-ink-2, #5c5c5c);
         font-size: 16px;
         margin-bottom: 12px;
       }
 
       .card-panel-num {
-        font-size: 20px;
+        color: var(--ef-ink, #161616);
+        font-family: 'Saira', sans-serif;
+        font-stretch: 112%;
+        font-variant-numeric: tabular-nums;
+        font-size: 24px;
+        font-weight: 700;
       }
     }
   }

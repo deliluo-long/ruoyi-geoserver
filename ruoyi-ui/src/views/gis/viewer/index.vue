@@ -16,7 +16,7 @@
             :label="ws.name"
             :value="ws.name"
           >
-            <i class="el-icon-folder-opened" style="color: #409EFF; margin-right: 5px;"></i>
+            <i class="el-icon-folder-opened" style="margin-right: 5px;"></i>
             {{ ws.name }}
           </el-option>
         </el-select>
@@ -27,7 +27,7 @@
       <el-col :span="4" class="layer-panel">
         <el-card class="box-card">
           <div slot="header" class="clearfix">
-            <span><i class="el-icon-layers" style="color: #409EFF; margin-right: 5px;"></i>图层列表</span>
+            <span><i class="el-icon-layers" style="margin-right: 5px;"></i>图层列表</span>
           </div>
           <el-tree
             ref="layerTree"
@@ -38,7 +38,7 @@
           >
             <span class="custom-tree-node" slot-scope="{ node, data }">
               <span>
-                <i class="el-icon-map" style="color: #67C23A; margin-right: 5px;"></i>
+                <i class="el-icon-map" style="margin-right: 5px;"></i>
                 {{ node.label }}
               </span>
             </span>

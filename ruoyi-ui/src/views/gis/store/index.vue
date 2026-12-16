@@ -9,7 +9,7 @@
             :label="ws.name"
             :value="ws.name"
           >
-            <i class="el-icon-folder-opened" style="color: #409EFF; margin-right: 5px;"></i>
+            <i class="el-icon-folder-opened" style="margin-right: 5px;"></i>
             {{ ws.name }}
           </el-option>
         </el-select>
@@ -48,7 +48,7 @@
       <el-table-column label="序号" type="index" width="60" align="center">
         <template slot-scope="scope">
           <i :class="scope.row.type === 'VECTOR' ? 'el-icon-document' : 'el-icon-picture'" 
-             :style="{color: scope.row.type === 'VECTOR' ? '#409EFF' : '#67C23A', marginRight: '5px'}"></i>
+             :style="{ marginRight: '5px' }"></i>
           {{ scope.$index + 1 }}
         </template>
       </el-table-column>
@@ -90,7 +90,6 @@
             type="text"
             icon="el-icon-view"
             @click="handleView(scope.row)"
-            style="color: #409EFF;"
           >详情</el-button>
           <el-button
             size="mini"
@@ -98,7 +97,6 @@
             icon="el-icon-delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['gis:store:remove']"
-            style="color: #F56C6C;"
           >删除</el-button>
         </template>
       </el-table-column>

@@ -3,14 +3,18 @@
 * So I modified the default color and you can modify it to your liking.
 **/
 
-/* theme color */
-$--color-primary: #1890ff;
-$--color-success: #13ce66;
+/* theme color — 终末地色板：墨主色（悬停擦黄），红只给删除 */
+$--color-primary: #161616;
+$--color-success: #161616;
 $--color-warning: #ffba00;
-$--color-danger: #ff4949;
+$--color-danger: #b3261e;
 // $--color-info: #1E1E1E;
 
-$--button-font-weight: 400;
+$--button-font-weight: 700;
+
+/* 终末地：圆角一律 0，细线分区 */
+$--border-radius-base: 0;
+$--border-radius-small: 0;
 
 // $--color-text-regular: #1f2d3d;
 

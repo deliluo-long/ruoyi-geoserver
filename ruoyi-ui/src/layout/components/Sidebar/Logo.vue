@@ -55,9 +55,10 @@ export default {
   position: relative;
   height: 50px;
   line-height: 50px;
-  background: #002140;
+  background: #161616;
   overflow: hidden;
   padding: 0 16px;
+  border-bottom: 1px solid #2e2e2e;
 
   & .sidebar-logo-link {
     height: 100%;
@@ -73,10 +74,12 @@ export default {
 
     & .sidebar-title {
       margin: 0 0 0 8px;
-      color: #fff;
-      font-weight: 600;
+      color: #ededed;
+      font-weight: 700;
       line-height: 50px;
       font-size: 15px;
+      font-family: 'Saira', 'Noto Sans SC', sans-serif;
+      letter-spacing: 0.02em;
       font-family: Avenir, Helvetica Neue, Arial, Helvetica, sans-serif;
       vertical-align: middle;
       letter-spacing: 0.5px;

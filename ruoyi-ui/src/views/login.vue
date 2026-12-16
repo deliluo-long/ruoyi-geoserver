@@ -1,31 +1,32 @@
 <template>
   <div class="login">
+    <div class="ef-tri-strip"></div>
     <div class="login-left">
       <div class="login-banner">
-        <div class="banner-logo">
-          <i class="el-icon-map-location banner-icon"></i>
-          <span class="banner-title">RuoYi-GISServer</span>
+        <div class="ef-field">
+          <span>GeoServer 2.22</span><span>Spring Boot 2.5</span><span>OpenLayers</span>
         </div>
-        <h1 class="banner-slogan">地理信息系统平台</h1>
+        <h1 class="ef-wordmark">RuoYi<span class="hollow">.GIS</span></h1>
+        <p class="banner-slogan">地理信息系统平台</p>
         <p class="banner-desc">
           基于 GeoServer + Spring Boot + Vue + OpenLayers 构建的一站式 GIS 管理平台<br/>
           提供地图服务发布、空间数据管理、图层样式配置、空间分析等全功能 GIS 服务
         </p>
         <div class="banner-features">
           <div class="feature-item">
-            <i class="el-icon-s-grid"></i>
+            <span class="no">01</span>
             <span>图层管理</span>
           </div>
           <div class="feature-item">
-            <i class="el-icon-aim"></i>
+            <span class="no">02</span>
             <span>空间分析</span>
           </div>
           <div class="feature-item">
-            <i class="el-icon-picture-outline"></i>
+            <span class="no">03</span>
             <span>地图浏览</span>
           </div>
           <div class="feature-item">
-            <i class="el-icon-set-up"></i>
+            <span class="no">04</span>
             <span>服务管理</span>
           </div>
         </div>
@@ -34,8 +35,10 @@
     <div class="login-right">
       <el-form ref="loginForm" :model="loginForm" :rules="loginRules" class="login-form">
         <div class="login-header">
-          <i class="el-icon-map-location login-logo-icon"></i>
-          <h3 class="title">欢迎使用 GIS 管理平台</h3>
+          <div class="ef-pair">
+            <span class="ef-eyebrow">// SIGN IN</span>
+            <h3 class="title">欢迎使用 GIS 管理平台</h3>
+          </div>
         </div>
         <el-form-item prop="username">
           <el-input
@@ -195,146 +198,160 @@ export default {
 .login {
   display: flex;
   height: 100%;
-  background: linear-gradient(135deg, #0d47a1 0%, #1565c0 30%, #1976d2 60%, #1e88e5 100%);
+  background: var(--ef-paper, #f4f4f2);
+  position: relative;
 }
 
-/* 左侧品牌展示区 */
+/* 顶部三色条（页面开始，只此一处） */
+.ef-tri-strip {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #ff00f0 0 33.4%, var(--ef-signal, #fffa00) 33.4% 66.7%, #00ffa2 66.7% 100%);
+  transform-origin: left;
+  animation: ef-strip 0.6s var(--ef-ease, ease) both;
+}
+@keyframes ef-strip {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* 左侧展示区：纸底 + 宽体字标（实心+空心），无渐变无发光 */
 .login-left {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #0a3d91 0%, #0d52bf 50%, #1565c0 100%);
   position: relative;
   overflow: hidden;
-
-  &::before {
-    content: '';
-    position: absolute;
-    top: -50%;
-    left: -50%;
-    width: 200%;
-    height: 200%;
-    background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 60%);
-    animation: pulse 8s ease-in-out infinite;
-  }
-}
-
-@keyframes pulse {
-  0%, 100% { transform: scale(1); opacity: 0.5; }
-  50% { transform: scale(1.1); opacity: 0.8; }
 }
 
 .login-banner {
-  position: relative;
-  z-index: 1;
-  color: #fff;
-  max-width: 500px;
+  max-width: 520px;
   padding: 40px;
+  color: var(--ef-ink, #161616);
+  animation: ef-come 0.36s var(--ef-snap, ease) both;
+}
+@keyframes ef-come {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
 }
 
-.banner-logo {
+.ef-field {
   display: flex;
-  align-items: center;
-  margin-bottom: 30px;
+  flex-wrap: wrap;
+  gap: 0 0.9em;
+  font-family: 'Saira', sans-serif;
+  font-stretch: 112%;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--ef-ink-2, #5c5c5c);
+  margin-bottom: 28px;
+}
+.ef-field > * + *::before { content: "│"; margin-right: 0.9em; opacity: 0.45; }
 
-  .banner-icon {
-    font-size: 42px;
-    color: #64b5f6;
-    margin-right: 12px;
-  }
-
-  .banner-title {
-    font-size: 24px;
-    font-weight: 700;
-    letter-spacing: 1px;
+.ef-wordmark {
+  font-family: 'Saira', sans-serif;
+  font-stretch: 125%;
+  font-weight: 800;
+  font-size: clamp(3rem, 6vw, 5.5rem);
+  line-height: 0.95;
+  margin: 0 0 12px;
+  .hollow {
+    display: block;
+    font-size: 0.48em;
+    color: transparent;
+    -webkit-text-stroke: 2px var(--ef-ink, #161616);
   }
 }
 
 .banner-slogan {
-  font-size: 36px;
+  display: inline-block;
+  background: var(--ef-signal, #fffa00);
+  color: var(--ef-on-signal, #161616);
   font-weight: 700;
-  margin-bottom: 20px;
-  letter-spacing: 2px;
-  background: linear-gradient(90deg, #fff, #90caf9);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  font-size: 22px;
+  padding: 0.05em 0.5em;
+  margin: 0 0 20px;
 }
 
 .banner-desc {
   font-size: 14px;
   line-height: 2;
-  color: rgba(255,255,255,0.75);
+  color: var(--ef-ink-2, #5c5c5c);
   margin-bottom: 40px;
 }
 
 .banner-features {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--ef-rule, #d9d9d6);
+  border: 1px solid var(--ef-rule, #d9d9d6);
 
   .feature-item {
     display: flex;
     align-items: center;
-    padding: 10px 20px;
-    background: rgba(255,255,255,0.1);
-    border: 1px solid rgba(255,255,255,0.15);
-    border-radius: 8px;
-    backdrop-filter: blur(10px);
-    transition: all 0.3s;
+    gap: 12px;
+    padding: 14px 20px;
+    background: var(--ef-panel, #fff);
+    transition: background 0.2s var(--ef-ease, ease);
 
-    &:hover {
-      background: rgba(255,255,255,0.2);
-      transform: translateY(-2px);
+    &:hover { background: var(--ef-chip, #e4e4e0); }
+
+    .no {
+      font-family: 'Saira', sans-serif;
+      font-stretch: 125%;
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      color: var(--ef-ink, #161616);
+      background: var(--ef-signal, #fffa00);
+      color: var(--ef-on-signal, #161616);
+      padding: 0 0.4em;
     }
 
-    i {
-      font-size: 20px;
-      color: #64b5f6;
-      margin-right: 8px;
-    }
-
-    span {
-      font-size: 14px;
-      color: rgba(255,255,255,0.9);
-    }
+    span:last-child { font-size: 14px; font-weight: 700; }
   }
 }
 
-/* 右侧登录表单区 */
+/* 右侧登录表单：白板 + 顶边粗墨页签 + 朝中心切角 */
 .login-right {
   width: 480px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: var(--ef-panel, #fff);
+  border-left: 1px solid var(--ef-rule, #d9d9d6);
   flex-shrink: 0;
 }
 
-.login-header {
-  text-align: center;
-  margin-bottom: 30px;
+.login-header { margin-bottom: 30px; }
 
-  .login-logo-icon {
-    font-size: 48px;
-    color: #1565c0;
-    margin-bottom: 10px;
-  }
+.ef-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ef-eyebrow {
+  font-family: 'Saira', sans-serif;
+  font-stretch: 125%;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ef-ink-2, #5c5c5c);
 }
 
 .title {
-  margin: 0px auto 30px auto;
-  text-align: center;
-  color: #1565c0;
+  margin: 0;
+  color: var(--ef-ink, #161616);
   font-size: 22px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .login-form {
-  border-radius: 6px;
-  background: #ffffff;
+  background: var(--ef-panel, #fff);
   width: 400px;
   padding: 25px 25px 5px 25px;
   z-index: 1;
@@ -349,11 +366,6 @@ export default {
     width: 14px;
     margin-left: 2px;
   }
-}
-.login-tip {
-  font-size: 13px;
-  text-align: center;
-  color: #bfbfbf;
 }
 .login-code {
   width: 33%;
@@ -371,10 +383,10 @@ export default {
   bottom: 0;
   width: 480px;
   text-align: center;
-  color: #999;
-  font-family: Arial;
+  color: var(--ef-ink-2, #5c5c5c);
+  font-family: 'Saira', 'Noto Sans SC', sans-serif;
   font-size: 12px;
-  letter-spacing: 1px;
+  letter-spacing: 0.1em;
 }
 .login-code-img {
   height: 38px;

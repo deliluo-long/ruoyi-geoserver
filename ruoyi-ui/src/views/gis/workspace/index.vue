@@ -43,7 +43,7 @@
     <el-table v-loading="loading" :data="workspaceList" border stripe>
       <el-table-column label="序号" type="index" width="60" align="center">
         <template slot-scope="scope">
-          <i class="el-icon-folder-opened" style="color: #409EFF; margin-right: 5px;"></i>
+          <i class="el-icon-folder-opened" style="margin-right: 5px;"></i>
           {{ scope.$index + 1 }}
         </template>
       </el-table-column>
@@ -56,7 +56,7 @@
       </el-table-column>
       <el-table-column label="命名空间URI" prop="uri" :show-overflow-tooltip="true">
         <template slot-scope="scope">
-          <i class="el-icon-link" style="color: #67C23A; margin-right: 5px;"></i>
+          <i class="el-icon-link" style="margin-right: 5px;"></i>
           {{ scope.row.uri || '-' }}
         </template>
       </el-table-column>
@@ -67,7 +67,6 @@
             type="text"
             icon="el-icon-view"
             @click="handleViewLayers(scope.row)"
-            style="color: #409EFF;"
           >查看图层</el-button>
           <el-button
             size="mini"
@@ -75,7 +74,6 @@
             icon="el-icon-delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['gis:workspace:remove']"
-            style="color: #F56C6C;"
           >删除</el-button>
         </template>
       </el-table-column>

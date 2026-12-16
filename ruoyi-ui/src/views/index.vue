@@ -1,33 +1,32 @@
 <template>
   <div class="app-container home">
-    <!-- 欢迎横幅 -->
-    <el-card class="welcome-card" shadow="hover">
+    <!-- 欢迎横幅：终末地控制台头部 -->
+    <el-card class="welcome-card" shadow="never">
       <div class="welcome-content">
         <div class="welcome-left">
-          <i class="el-icon-map-location welcome-icon"></i>
           <div class="welcome-text">
+            <span class="ef-eyebrow">// HOME / 概览</span>
             <h2>欢迎使用 RuoYi-GISServer 地理信息系统平台</h2>
             <p>基于 GeoServer + Spring Boot + Vue + OpenLayers 构建的一站式 GIS 管理平台</p>
           </div>
         </div>
         <div class="welcome-right">
-          <el-tag type="success" effect="dark">GeoServer 2.22.0</el-tag>
-          <el-tag type="primary" effect="dark">OpenLayers 6.x</el-tag>
+          <span class="ver-tag">GeoServer 2.22.0</span>
+          <span class="ver-tag">OpenLayers 6.x</span>
         </div>
       </div>
     </el-card>
 
-    <!-- 功能模块卡片 -->
+    <!-- 功能模块：记录行卡片（切角 + 编号） -->
     <el-row :gutter="20" class="module-row">
       <el-col :xs="24" :sm="12" :md="6" v-for="(item, index) in modules" :key="index">
-        <el-card class="module-card" shadow="hover" @click.native="goToModule(item.path)">
-          <div class="module-icon" :style="{ background: item.color }">
-            <i :class="item.icon"></i>
-          </div>
+        <el-card class="module-card" shadow="never" @click.native="goToModule(item.path)">
+          <div class="module-no">{{ String(index + 1).padStart(2, '0') }}</div>
           <div class="module-info">
             <h3>{{ item.title }}</h3>
             <p>{{ item.desc }}</p>
           </div>
+          <i class="el-icon-arrow-right module-arrow"></i>
         </el-card>
       </el-col>
     </el-row>
@@ -147,29 +146,21 @@ export default {
         {
           title: "工作空间",
           desc: "管理 GeoServer 工作空间",
-          icon: "el-icon-folder-opened",
-          color: "#1565c0",
           path: "/gis/workspace"
         },
         {
           title: "图层管理",
           desc: "发布和管理地图图层",
-          icon: "el-icon-picture",
-          color: "#2e7d32",
           path: "/gis/layer"
         },
         {
           title: "地图浏览",
           desc: "在线浏览地图服务",
-          icon: "el-icon-map",
-          color: "#e65100",
           path: "/gis/viewer"
         },
         {
           title: "空间分析",
           desc: "GIS 空间分析工具",
-          icon: "el-icon-aim",
-          color: "#6a1b9a",
           path: "/gis/analysis"
         }
       ]
@@ -188,11 +179,22 @@ export default {
   padding: 20px;
 }
 
-/* 欢迎卡片 */
+/* 眉标（宽体英文小字） */
+.ef-eyebrow {
+  font-family: 'Saira', sans-serif;
+  font-stretch: 125%;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #5c5c5c;
+  display: block;
+  margin-bottom: 6px;
+}
+
+/* 欢迎卡片：白板 + 顶边粗墨页签（套件全局已给 el-card），本体不再加蓝渐变 */
 .welcome-card {
   margin-bottom: 20px;
-  background: linear-gradient(135deg, #0d47a1 0%, #1565c0 50%, #1976d2 100%);
-  border: none;
 
   ::v-deep .el-card__body {
     padding: 24px 30px;
@@ -208,42 +210,53 @@ export default {
 .welcome-left {
   display: flex;
   align-items: center;
-
-  .welcome-icon {
-    font-size: 56px;
-    color: #90caf9;
-    margin-right: 20px;
-  }
 }
 
 .welcome-text {
   h2 {
-    color: #fff;
+    color: var(--ef-ink, #161616);
     font-size: 22px;
     margin: 0 0 8px 0;
-    font-weight: 600;
+    font-weight: 700;
   }
   p {
-    color: rgba(255,255,255,0.75);
+    color: #5c5c5c;
     font-size: 14px;
     margin: 0;
   }
 }
 
+/* 版本号：编号标签语言（墨底白字，宽体等宽数字） */
 .welcome-right {
   display: flex;
   gap: 10px;
+
+  .ver-tag {
+    font-family: 'Saira', sans-serif;
+    font-stretch: 112%;
+    font-variant-numeric: tabular-nums;
+    background: #161616;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 0.15em 1.2em 0.15em 0.6em;
+    -webkit-mask: linear-gradient(-45deg, transparent calc(7px - 1px), #000 7px);
+    mask: linear-gradient(-45deg, transparent calc(7px - 1px), #000 7px);
+  }
 }
 
-/* 功能模块卡片 */
+/* 功能模块卡片：记录行语言，切角 + 空心大编号 + 悬停黄擦入 */
 .module-row {
   margin-bottom: 20px;
 }
 
 .module-card {
   cursor: pointer;
-  transition: all 0.3s;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   margin-bottom: 10px;
+  transition: background 0.2s cubic-bezier(0.2, 0.7, 0.1, 1);
 
   ::v-deep .el-card__body {
     display: flex;
@@ -251,53 +264,70 @@ export default {
     padding: 20px;
   }
 
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--ef-signal, #fffa00);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.28s cubic-bezier(0.7, 0, 0.2, 1);
+    z-index: -1;
   }
+
+  &:hover::before { transform: scaleX(1); }
+  &:hover .module-arrow { transform: translateX(4px); }
 }
 
-.module-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 16px;
+.module-no {
+  font-family: 'Saira', sans-serif;
+  font-stretch: 125%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 2.2rem;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 2px #161616;
+  margin-right: 18px;
   flex-shrink: 0;
-
-  i {
-    font-size: 28px;
-    color: #fff;
-  }
+  transition: color 0.2s ease;
+}
+.module-card:hover .module-no {
+  color: #161616;
 }
 
 .module-info {
+  flex: 1;
   h3 {
     font-size: 16px;
     margin: 0 0 4px 0;
-    color: #303133;
+    color: #161616;
+    font-weight: 700;
   }
   p {
     font-size: 13px;
-    color: #909399;
+    color: #5c5c5c;
     margin: 0;
   }
 }
 
-/* 技术架构卡片 */
+.module-arrow {
+  color: #5c5c5c;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 技术架构卡片：细线化 */
 .tech-card {
   margin-bottom: 20px;
 
   .clearfix span {
     font-size: 16px;
-    font-weight: 600;
-    color: #303133;
+    font-weight: 700;
+    color: #161616;
 
     i {
       margin-right: 8px;
-      color: #1565c0;
+      color: #161616;
     }
   }
 }
@@ -309,8 +339,8 @@ export default {
 
   li {
     padding: 8px 0;
-    border-bottom: 1px solid #f0f0f0;
-    color: #606266;
+    border-bottom: 1px solid #d9d9d6;
+    color: #5c5c5c;
     font-size: 14px;
 
     &:last-child {
@@ -318,14 +348,18 @@ export default {
     }
 
     &::before {
-      content: "▪";
-      color: #1565c0;
+      content: "";
+      display: inline-block;
+      width: 8px;
+      height: 3px;
+      background: #161616;
       margin-right: 8px;
+      vertical-align: middle;
     }
   }
 
   h4 {
-    color: #303133;
+    color: #161616;
     margin-bottom: 12px;
     font-size: 15px;
   }
@@ -340,7 +374,7 @@ export default {
     display: flex;
     align-items: flex-start;
     padding: 10px 0;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid #d9d9d6;
 
     &:last-child {
       border-bottom: none;
@@ -348,7 +382,7 @@ export default {
 
     i {
       font-size: 20px;
-      color: #1565c0;
+      color: #161616;
       margin-right: 12px;
       margin-top: 2px;
     }
@@ -359,13 +393,13 @@ export default {
       strong {
         display: block;
         font-size: 14px;
-        color: #303133;
+        color: #161616;
         margin-bottom: 2px;
       }
 
       span {
         font-size: 13px;
-        color: #909399;
+        color: #5c5c5c;
       }
     }
   }

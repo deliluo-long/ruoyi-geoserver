@@ -39,7 +39,7 @@
       <el-table-column label="模式" prop="mode" width="80" align="center" />
       <el-table-column label="边界范围" prop="bounds" width="280" :show-overflow-tooltip="true">
         <template slot-scope="scope">
-          <span v-if="scope.row.bounds" style="font-size: 12px; color: #909399;">
+          <span v-if="scope.row.bounds" style="font-size: 12px; color: var(--ef-ink-2);">
             <i class="el-icon-aim" style="margin-right: 3px;"></i>{{ scope.row.bounds }}
           </span>
           <span v-else>-</span>
